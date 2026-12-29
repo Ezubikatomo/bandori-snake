@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Live Snake! 偶像乐队贪吃蛇</title>
   <style>
     :root {
@@ -497,6 +497,30 @@
       font-weight: 800;
       text-align: center;
     }
+    .mobile-shooter-hint { display: none; }
+    .mobile-joystick {
+      position: fixed;
+      z-index: 20;
+      display: none;
+      width: 104px;
+      height: 104px;
+      place-items: center;
+      border: 2px solid rgba(255,255,255,.82);
+      border-radius: 50%;
+      background: rgba(74,49,88,.25);
+      box-shadow: 0 4px 16px rgba(35,20,45,.22);
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+    }
+    .mobile-joystick.active { display: grid; }
+    .mobile-joystick span {
+      width: 42px;
+      height: 42px;
+      border: 2px solid white;
+      border-radius: 50%;
+      background: rgba(255,112,166,.82);
+      box-shadow: 0 2px 8px rgba(35,20,45,.3);
+    }
     .map-settings { display: none; }
     body.shooter-setup .map-settings { display: flex; }
     .instrument-settings { display: none; }
@@ -669,7 +693,10 @@
       .team-summary { justify-content: space-between; }
     }
     @media (max-width: 560px) {
-      .stage { padding: 10px; }
+      .stage {
+        width: 100vw;
+        padding: 8px 8px calc(10px + env(safe-area-inset-bottom));
+      }
       .team-summary {
         flex-direction: column;
         align-items: stretch;
@@ -690,8 +717,49 @@
       .challenge-card { padding: 8px 9px; }
       .challenge-card strong { font-size: 12px; }
     }
+    @media (pointer: coarse) {
+      .controls { gap: 8px; }
+      .controls button {
+        min-width: 58px;
+        height: 58px;
+        touch-action: none;
+      }
+      .shooter-controls button {
+        min-width: 56px;
+        min-height: 56px;
+        touch-action: none;
+        user-select: none;
+      }
+      .shooter-move-pad { grid-template-columns: repeat(3, 56px); gap: 6px; }
+      body.shooter-active .shooter-controls {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: flex-start;
+        gap: 12px;
+      }
+      .shooter-actions {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        width: min(100%, 420px);
+        gap: 8px;
+      }
+      .shooter-actions button { min-width: 0; min-height: 56px; padding: 6px; }
+      body.shooter-active .mobile-shooter-hint {
+        display: block;
+        margin: 8px 4px 0;
+        color: #806582;
+        font-size: 12px;
+        font-weight: 800;
+        line-height: 1.5;
+        text-align: center;
+      }
+      body.shooter-active .shooter-hint { display: none; }
+    }
     @media (max-width: 380px) {
       .challenge-board { grid-template-columns: 1fr; }
+      .shooter-move-pad { grid-template-columns: repeat(3, 50px); }
+      .shooter-controls button { min-width: 50px; min-height: 52px; }
     }
     @media (prefers-reduced-motion: reduce) {
       canvas { animation: none; }
@@ -740,6 +808,9 @@
 
     <div class="game-shell">
       <canvas id="game" width="720" height="720" aria-label="贪吃蛇游戏"></canvas>
+      <div class="mobile-joystick" id="mobileJoystick" aria-hidden="true">
+        <span id="mobileJoystickKnob"></span>
+      </div>
       <div class="game-toast" id="gameToast" role="status" aria-live="polite"></div>
       <div class="overlay" id="overlay">
         <div class="card">
@@ -805,13 +876,14 @@
       </div>
       <div class="shooter-actions">
         <button data-shooter-action="fire">弹奏音符</button>
-        <button data-shooter-action="interact">按住安装 / 拆除</button>
+        <button data-shooter-action="interact">按住安放 / 拆除</button>
         <button data-shooter-action="jump">跳跃</button>
         <button data-shooter-action="crouch">蹲下</button>
         <button class="pause" id="shooterPause" aria-label="暂停">Ⅱ</button>
       </div>
     </div>
-    <p class="shooter-hint" id="shooterHint">PC：WASD 移动 · 鼠标瞄准 · 左键弹奏 · E 安装 / 拆除 · Space 跳跃 · C / Ctrl 蹲伏 · R 补充音符</p>
+    <p class="shooter-hint" id="shooterHint">PC：WASD 移动 · 鼠标上下左右瞄准 · 按住 Z 缩放瞄准 · 左键弹奏 · 沿楼梯行走即可上下楼 · E 安放 / 拆除 · Space 跳跃 · C / Ctrl 蹲伏 · R 补充音符</p>
+    <p class="mobile-shooter-hint">左侧拖动移动 · 右侧滑动瞄准 · 右侧轻点射击 · 长按移动键或射击键可连续操作</p>
     <a class="music-link" href="https://qishui.douyin.com/s/i4rqJv4v/" target="_blank" rel="noopener noreferrer">
       <span aria-hidden="true">♫</span>
       <span>在汽水音乐播放《しゅわりん☆どり～みん》 ↗</span>
@@ -830,6 +902,8 @@
   <script>
     const canvas = document.getElementById("game");
     const ctx = canvas.getContext("2d");
+    const floorTextureCanvas = document.createElement("canvas");
+    const floorTextureContext = floorTextureCanvas.getContext("2d");
     const scoreEl = document.getElementById("score");
     const comboEl = document.getElementById("combo");
     const levelEl = document.getElementById("level");
@@ -864,23 +938,25 @@
     const pauseBtn = document.getElementById("pause");
     const shooterPauseBtn = document.getElementById("shooterPause");
     const shooterCrouchButton = document.querySelector('[data-shooter-action="crouch"]');
+    const mobileJoystick = document.getElementById("mobileJoystick");
+    const mobileJoystickKnob = document.getElementById("mobileJoystickKnob");
     const rivalScoresEl = document.getElementById("rivalScores");
     const statLabels = [...document.querySelectorAll(".stat small")];
     const kasumiImage = new Image();
     kasumiImage.src = "kasumi.jpg";
-    kasumiImage.onload = draw;
+    kasumiImage.onload = () => refreshLoadedChibiSprite(kasumiImage);
     const taeImage = new Image();
     taeImage.src = "tae.jpg";
-    taeImage.onload = draw;
+    taeImage.onload = () => refreshLoadedChibiSprite(taeImage);
     const rimiImage = new Image();
     rimiImage.src = "rimi.jpg";
-    rimiImage.onload = draw;
+    rimiImage.onload = () => refreshLoadedChibiSprite(rimiImage);
     const saayaImage = new Image();
     saayaImage.src = "saaya.jpg";
-    saayaImage.onload = draw;
+    saayaImage.onload = () => refreshLoadedChibiSprite(saayaImage);
     const arisaImage = new Image();
     arisaImage.src = "arisa.jpg";
-    arisaImage.onload = draw;
+    arisaImage.onload = () => refreshLoadedChibiSprite(arisaImage);
     const rivalPortraits = ["rival-pastel.jpg", "rival-roselia.jpg", "rival-morfonica.jpg", "rival-afterglow.jpg", "rival-tomoe.jpg"]
       .map(src => {
         const image = new Image();
@@ -888,6 +964,9 @@
         image.onload = draw;
         return image;
       });
+    const popipaTeammateImages = [taeImage, rimiImage, saayaImage, arisaImage];
+    const popipaCharacterImages = [kasumiImage, taeImage, rimiImage, saayaImage, arisaImage];
+    const chibiSpriteCache = new WeakMap();
 
     const size = 24;
     const cell = canvas.width / size;
@@ -919,10 +998,87 @@
       {id:"bass", name:"低音贝斯", shortName:"贝斯", damage:60, cooldown:.52, capacity:8, range:12, accuracy:.08, colors:["#9fe4d2","#558d9b","#52617d"]}
     ];
     let selectedShooterInstrument = shooterInstruments[0];
-    const shooterMaps = [
+    const shooterSpawnSides = {
+      C:{
+        color:"#f2759d",
+        zone:{x:1,y:4,width:2,height:3},
+        player:{x:2.5,y:5.5,angle:0},
+        teammates:[{x:2.5,y:3.5},{x:2.5,y:4.5},{x:2.5,y:6.5},{x:2.5,y:7.5}],
+        enemies:[{x:1.5,y:1.5},{x:1.5,y:3.5},{x:1.5,y:5.5},{x:1.5,y:7.5},{x:1.5,y:9.5}]
+      },
+      CT:{
+        color:"#45bfd4",
+        zone:{x:9,y:4,width:2,height:3},
+        player:{x:9.5,y:5.5,angle:Math.PI},
+        teammates:[{x:9.5,y:3.5},{x:9.5,y:4.5},{x:9.5,y:6.5},{x:9.5,y:7.5}],
+        enemies:[{x:10.5,y:1.5},{x:10.5,y:3.5},{x:10.5,y:5.5},{x:10.5,y:7.5},{x:10.5,y:9.5}]
+      }
+    };
+    const shooterUpperLayout = [
+      "111111111111","100000000001","100000000001","100010000001",
+      "100000000001","100000000001","100000000001","100000000001",
+      "100001000001","100000000001","100000000001","111111111111"
+    ];
+    const shooterStairLinks = [
+      {from:{level:0,x:6.5,y:5.5},to:{level:1,x:6.5,y:5.5}},
+      {from:{level:1,x:6.5,y:5.5},to:{level:0,x:6.5,y:5.5}}
+    ];
+    function expandShooterLayout(layout) {
+      const offset = 3;
+      const size = 18;
+      const rows = Array.from({length:size}, () => Array(size).fill("1"));
+      for (let y = 1; y < size - 1; y++) {
+        for (let x = 1; x < size - 1; x++) rows[y][x] = "0";
+      }
+      layout.forEach((row, y) => [...row].forEach((cell, x) => {
+        rows[y + offset][x + offset] = cell;
+      }));
+      [4, 6, 8].forEach(position => {
+        rows[offset][position + offset] = "0";
+        rows[offset + layout.length - 1][position + offset] = "0";
+        rows[position + offset][offset] = "0";
+        rows[position + offset][offset + layout[0].length - 1] = "0";
+      });
+      [[4,1],[5,1],[12,1],[13,1],[4,16],[5,16],[12,16],[13,16],
+        [1,4],[1,5],[1,12],[1,13],[16,4],[16,5],[16,12],[16,13]]
+        .forEach(([x, y]) => { rows[y][x] = "1"; });
+      return rows.map(row => row.join(""));
+    }
+
+    function expandShooterMap(map) {
+      const offset = 3;
+      const shift = point => ({...point,x:point.x + offset,y:point.y + offset});
+      return {
+        ...map,
+        layout:expandShooterLayout(map.layout),
+        upperLayout:expandShooterLayout(map.upperLayout),
+        spawns:Object.fromEntries(Object.entries(map.spawns).map(([team, side]) => [team, {
+          ...side,
+          zone:{...side.zone,x:side.zone.x + offset,y:side.zone.y + offset},
+          player:shift(side.player),
+          teammates:side.teammates.map(shift),
+          enemies:side.enemies.map(shift)
+        }])),
+        stairs:map.stairs.map(link => ({from:shift(link.from),to:shift(link.to)})),
+        decorations:[
+          ...map.decorations.map(shift),
+          {type:"bench",x:1.5,y:1.5,color:map.theme.wallFeature},
+          {type:"lamp",x:15.5,y:1.5,color:"#ffd66b"},
+          {type:"planter",x:1.5,y:15.5,color:"#ff8fb7"},
+          {type:"poster",x:15.5,y:15.5,color:map.theme.wallFeature}
+        ],
+        pillars:map.pillars.map(shift),
+        sites:map.sites.map(shift)
+      };
+    }
+    const shooterMaps = ([
       {
         id:"backstage",
         name:"Live House 后台",
+        spawns:shooterSpawnSides,
+        upperLayout:shooterUpperLayout,
+        terrainAmplitude:.055,
+        stairs:shooterStairLinks,
         layout:[
           "111111111111","100000000001","100000000001","100000000001",
           "100100000001","100000000001","100000010001","100000000001",
@@ -931,14 +1087,23 @@
         decorations:[
           {type:"speaker",x:5.5,y:4.5,color:"#ff86b3"},
           {type:"speaker",x:5.5,y:6.5,color:"#9d8be0"},
-          {type:"poster",x:8.5,y:4.5,color:"#ffd66b"}
+          {type:"poster",x:8.5,y:4.5,color:"#ffd66b"},
+          {type:"mezzanine",x:4.5,y:5.5,color:"#9e83b3",level:0},
+          {type:"stairs",x:6.5,y:5.5,color:"#b28bca",level:0},
+          {type:"stairs",x:6.5,y:5.5,color:"#b28bca",level:1},
+          {type:"railing",x:4.5,y:5.5,color:"#a98bad",level:1}
         ],
-        sites:[{name:"A 点",x:9.5,y:1.5},{name:"B 点",x:9.5,y:9.5}],
-        theme:{skyTop:"#e8dbff",skyBottom:"#fff0d6",floorTop:"#ffd5e4",floorBottom:"#fff0c5",wall:[250,220,239],wallAccent:"#fff8da",floorLine:"#fff9e6",minimapWall:"#f6a8ce",minimapFloor:"#fff0d7"}
+        pillars:[{x:3,y:4},{x:7,y:6},{x:4,y:8}],
+        sites:[{name:"A 点",x:9.5,y:1.5},{name:"B 点",x:9.5,y:9.5},{name:"二层点",x:9.5,y:5.5,level:1}],
+        theme:{skyTop:"#e8dbff",skyBottom:"#fff0d6",floorTop:"#ffd5e4",floorBottom:"#fff0c5",floorMaterial:"wood",floorTiles:[[224,171,125],[205,147,104]],floorGrout:[137,92,65],wall:[250,220,239],wallAccent:"#fff8da",wallStyle:"acoustic",wallFeature:"#ac91b8",wallFrame:"#fff1bd",pillar:[237,226,249],pillarTrim:"#fff1bd",minimapWall:"#f6a8ce",minimapFloor:"#fff0d7"}
       },
       {
         id:"academy",
         name:"校园中庭",
+        spawns:shooterSpawnSides,
+        upperLayout:shooterUpperLayout,
+        terrainAmplitude:.11,
+        stairs:shooterStairLinks,
         layout:[
           "111111111111","100000000001","100000000001","100100000001",
           "100000010001","100000000001","100000000001","100010000001",
@@ -947,14 +1112,23 @@
         decorations:[
           {type:"tree",x:5.5,y:4.5,color:"#78cf91"},
           {type:"bench",x:5.5,y:6.5,color:"#bf8565"},
-          {type:"planter",x:8.5,y:4.5,color:"#ff9abc"}
+          {type:"planter",x:8.5,y:4.5,color:"#ff9abc"},
+          {type:"mezzanine",x:4.5,y:5.5,color:"#93ad98",level:0},
+          {type:"stairs",x:6.5,y:5.5,color:"#a6bfaa",level:0},
+          {type:"stairs",x:6.5,y:5.5,color:"#a6bfaa",level:1},
+          {type:"railing",x:4.5,y:5.5,color:"#86a995",level:1}
         ],
-        sites:[{name:"A 点",x:9.5,y:1.5},{name:"B 点",x:9.5,y:9.5}],
-        theme:{skyTop:"#8cd9ff",skyBottom:"#e8fbff",floorTop:"#c6f3b4",floorBottom:"#fff0b0",wall:[186,235,206],wallAccent:"#f7fff0",floorLine:"#f8fff0",minimapWall:"#8bcf9b",minimapFloor:"#e9f8dc"}
+        pillars:[{x:3,y:3},{x:7,y:4},{x:4,y:7}],
+        sites:[{name:"A 点",x:9.5,y:1.5},{name:"B 点",x:9.5,y:9.5},{name:"二层点",x:9.5,y:5.5,level:1}],
+        theme:{skyTop:"#8cd9ff",skyBottom:"#e8fbff",floorTop:"#c6f3b4",floorBottom:"#fff0b0",floorMaterial:"stone",floorTiles:[[223,235,212],[205,223,191]],floorGrout:[161,181,154],wall:[186,235,206],wallAccent:"#f7fff0",wallStyle:"windows",wallFeature:"#8fd7f0",wallFrame:"#fffef4",pillar:[238,241,222],pillarTrim:"#fffdfa",minimapWall:"#8bcf9b",minimapFloor:"#e9f8dc"}
       },
       {
         id:"starlight",
         name:"星光街区",
+        spawns:shooterSpawnSides,
+        upperLayout:shooterUpperLayout,
+        terrainAmplitude:.08,
+        stairs:shooterStairLinks,
         layout:[
           "111111111111","100000000001","100000000001","100010000001",
           "100000000001","100000000001","100000010001","100000000001",
@@ -963,23 +1137,33 @@
         decorations:[
           {type:"lamp",x:5.5,y:4.5,color:"#ffd66b"},
           {type:"planter",x:5.5,y:6.5,color:"#ff8fb7"},
-          {type:"poster",x:8.5,y:4.5,color:"#8ee6e0"}
+          {type:"poster",x:8.5,y:4.5,color:"#8ee6e0"},
+          {type:"mezzanine",x:4.5,y:5.5,color:"#9b7e91",level:0},
+          {type:"stairs",x:6.5,y:5.5,color:"#b48fa3",level:0},
+          {type:"stairs",x:6.5,y:5.5,color:"#b48fa3",level:1},
+          {type:"railing",x:4.5,y:5.5,color:"#a98599",level:1}
         ],
-        sites:[{name:"A 点",x:9.5,y:1.5},{name:"B 点",x:9.5,y:9.5}],
-        theme:{skyTop:"#99ccff",skyBottom:"#fff0df",floorTop:"#ffc7dc",floorBottom:"#ffeab5",wall:[252,193,215],wallAccent:"#fff2f5",floorLine:"#fff7e9",minimapWall:"#f49abc",minimapFloor:"#ffe5df"}
+        pillars:[{x:4,y:3},{x:7,y:6},{x:3,y:8}],
+        sites:[{name:"A 点",x:9.5,y:1.5},{name:"B 点",x:9.5,y:9.5},{name:"二层点",x:9.5,y:5.5,level:1}],
+        theme:{skyTop:"#99ccff",skyBottom:"#fff0df",floorTop:"#ffc7dc",floorBottom:"#ffeab5",floorMaterial:"paver",floorTiles:[[246,211,224],[230,185,208]],floorGrout:[179,139,163],wall:[252,193,215],wallAccent:"#fff2f5",wallStyle:"storefront",wallFeature:"#7fd8df",wallFrame:"#fff1bd",pillar:[246,224,235],pillarTrim:"#fff1bd",minimapWall:"#f49abc",minimapFloor:"#ffe5df"}
       }
-    ];
+    ]).map(expandShooterMap);
     let shooterCurrentMap = shooterMaps[0];
     let shooterMap = shooterCurrentMap.layout;
     let shooterSites = shooterCurrentMap.sites;
-    const shooterPortraits = rivalPortraits.slice(0, 3);
-    const chibiSpriteCache = new WeakMap();
     const shooterTickMs = 100;
     let bestScore = Number(localStorage.getItem("popipaBestScore")) || 0;
     let currentDifficulty = "easy";
     let gameMode = "snake";
     let shooterState = null;
     let shooterInteractHeld = false;
+    const mobileTouchControls = new Map();
+    const mobileHeldActions = new Map();
+    const shooterActionRepeats = new Map();
+    const mobileMotion = {forward:0, strafe:0, turn:0};
+    let mobileMovementFrame = 0;
+    let mobileLastFrameTime = 0;
+    let lastMobileTapAt = -Infinity;
     let level = 1;
     let snake, rivals, food, direction, nextDirection, score, combo, timer, running, paused, rivalSlowTicks;
     let mission, shieldCharges, feverTicks, stageEvent, stageEventTicks, stageEventCooldown;
@@ -1296,22 +1480,42 @@
       });
     }
 
-    function shooterWallAt(x, y) {
+    function shooterWallAt(x, y, level = shooterState && shooterState.player ? shooterState.player.level : 0) {
       const tileX = Math.floor(x);
       const tileY = Math.floor(y);
-      const row = shooterMap[tileY];
+      const layout = level === 1 && shooterCurrentMap.upperLayout
+        ? shooterCurrentMap.upperLayout
+        : shooterCurrentMap.layout;
+      const row = layout[tileY];
       return !row || row.charAt(tileX) !== "0";
     }
 
     function moveShooterEntity(entity, dx, dy) {
       const radius = .2;
+      const startX = entity.x;
+      const startY = entity.y;
       const nextX = entity.x + dx;
       const nextY = entity.y + dy;
-      if (!shooterWallAt(nextX + Math.sign(dx) * radius, entity.y)) entity.x = nextX;
-      if (!shooterWallAt(entity.x, nextY + Math.sign(dy) * radius)) entity.y = nextY;
+      const level = entity.level || 0;
+      if (!shooterWallAt(nextX + Math.sign(dx) * radius, entity.y, level)) entity.x = nextX;
+      if (!shooterWallAt(entity.x, nextY + Math.sign(dy) * radius, level)) entity.y = nextY;
+      const stair = (shooterCurrentMap.stairs || []).find(link =>
+        link.from.level === level &&
+        Math.hypot(startX - link.from.x, startY - link.from.y) > .6 &&
+        Math.hypot(entity.x - link.from.x, entity.y - link.from.y) <= .6);
+      if (stair) {
+        entity.level = stair.to.level;
+        entity.x = stair.to.x;
+        entity.y = stair.to.y;
+        if (entity === shooterState.player) {
+          shooterMap = entity.level === 1 ? shooterCurrentMap.upperLayout : shooterCurrentMap.layout;
+          showToast(entity.level === 1 ? "走上楼梯：进入二层连廊" : "走下楼梯：回到地面层", "mission");
+        }
+      }
     }
 
     function shooterDistance(a, b) {
+      if ((a.level || 0) !== (b.level || 0)) return Infinity;
       return Math.hypot(a.x - b.x, a.y - b.y);
     }
 
@@ -1320,15 +1524,39 @@
     }
 
     function shooterHasLineOfSight(from, to) {
+      const level = from.level || 0;
+      if (level !== (to.level || 0)) return false;
       const dx = to.x - from.x;
       const dy = to.y - from.y;
       const distance = Math.hypot(dx, dy);
       const steps = Math.ceil(distance / .08);
       for (let i = 1; i < steps; i++) {
         const progress = i / steps;
-        if (shooterWallAt(from.x + dx * progress, from.y + dy * progress)) return false;
+        if (shooterWallAt(from.x + dx * progress, from.y + dy * progress, level)) return false;
+      }
+      const lengthSquared = dx * dx + dy * dy;
+      if (lengthSquared < .000001) return true;
+      const obstructionRadius = {speaker:.32, tree:.34, bench:.4, lamp:.12, planter:.3, stairs:.55, railing:.45};
+      for (const prop of shooterCurrentMap.decorations || []) {
+        if ((prop.level || 0) !== level) continue;
+        const radius = obstructionRadius[prop.type];
+        if (!radius) continue;
+        const progress = ((prop.x - from.x) * dx + (prop.y - from.y) * dy) / lengthSquared;
+        if (progress <= .04 || progress >= .96) continue;
+        const closestX = from.x + dx * progress;
+        const closestY = from.y + dy * progress;
+        if (Math.hypot(prop.x - closestX, prop.y - closestY) < radius) return false;
       }
       return true;
+    }
+
+    function refreshLoadedChibiSprite(image) {
+      if (shooterState) {
+        [...shooterState.allies, ...shooterState.enemies].forEach(actor => {
+          if (actor.image === image) actor.sprite = getChibiSprite(image);
+        });
+      }
+      draw();
     }
 
     function getChibiSprite(image) {
@@ -1407,17 +1635,143 @@
       });
     }
 
+    function getShooterHorizon(height) {
+      const player = shooterState.player;
+      const jumpHeight = Math.sin(Math.max(0, Math.min(1, player.jumpTimer / .72)) * Math.PI) * 32;
+      const crouchOffset = player.crouched ? -18 : 0;
+      const pitchOffset = Math.tan(player.aimPitch || 0) * height * .5;
+      return Math.max(height * .2, Math.min(height * .8, height * .48 + jumpHeight + crouchOffset + pitchOffset));
+    }
+
+    function getShooterTheme() {
+      const base = shooterCurrentMap.theme;
+      if (!shooterState || shooterState.player.level !== 1) return base;
+      return {
+        ...base,
+        skyTop:"#8da9bf",
+        skyBottom:"#e0e9ee",
+        floorTop:"#b5c3cf",
+        floorBottom:"#e8e2d8",
+        floorTiles:base.floorTiles.map(tile => tile.map(channel => Math.round(channel * .9))),
+        floorGrout:base.floorGrout.map(channel => Math.round(channel * .86)),
+        wall:base.wall.map(channel => Math.round(channel * .86)),
+        wallAccent:"#e1edf0",
+        wallFeature:"#9bb9c3",
+        pillar:base.pillar.map(channel => Math.round(channel * .9)),
+        minimapFloor:"#dbe4e9"
+      };
+    }
+
+    function getShooterTerrainHeight(x, y, level = 0) {
+      const amplitude = shooterCurrentMap.terrainAmplitude * (level === 1 ? .55 : 1);
+      const rolling = Math.sin(x * .48 + y * .16) * .56 +
+        Math.cos(y * .55 - x * .23) * .44;
+      return (level === 1 ? 1.8 : 0) + amplitude * rolling;
+    }
+
+    function drawShooterFloor(horizon, fieldOfView, theme) {
+      const width = canvas.width;
+      const height = canvas.height;
+      const textureWidth = Math.ceil(width / 2);
+      const textureHeight = Math.max(1, Math.ceil((height - horizon) / 2));
+      floorTextureCanvas.width = textureWidth;
+      floorTextureCanvas.height = textureHeight;
+      const image = floorTextureContext.createImageData(textureWidth, textureHeight);
+      const pixels = image.data;
+      const focalLength = height / (2 * Math.tan(fieldOfView / 2));
+      const player = shooterState.player;
+      const playerTerrain = getShooterTerrainHeight(player.x, player.y, player.level);
+      const eyeHeight = playerTerrain + .5;
+      const spawnZones = player.level === 0
+        ? Object.values(shooterCurrentMap.spawns).map(side => ({
+          ...side.zone,
+          color:[1, 3, 5].map(offset => parseInt(side.color.slice(offset, offset + 2), 16))
+        }))
+        : [];
+      const topColor = [1, 3, 5].map(offset => parseInt(theme.floorTop.slice(offset, offset + 2), 16));
+      const nearColor = [1, 3, 5].map(offset => parseInt(theme.floorBottom.slice(offset, offset + 2), 16));
+      const rayCos = new Float32Array(textureWidth);
+      const raySin = new Float32Array(textureWidth);
+      for (let x = 0; x < textureWidth; x++) {
+        const screenX = (x + .5) * width / textureWidth;
+        const angle = player.angle + (screenX / width - .5) * fieldOfView;
+        rayCos[x] = Math.cos(angle);
+        raySin[x] = Math.sin(angle);
+      }
+
+      for (let y = 0; y < textureHeight; y++) {
+        const screenY = horizon + (y + .5) * (height - horizon) / textureHeight;
+        const screenDistance = Math.max(1, screenY - horizon);
+        for (let x = 0; x < textureWidth; x++) {
+          let distance = focalLength * .5 / screenDistance;
+          let worldX = player.x + rayCos[x] * distance;
+          let worldY = player.y + raySin[x] * distance;
+          for (let iteration = 0; iteration < 2; iteration++) {
+            const terrainHeight = getShooterTerrainHeight(worldX, worldY, player.level);
+            distance = focalLength * Math.max(.18, eyeHeight - terrainHeight) / screenDistance;
+            worldX = player.x + rayCos[x] * distance;
+            worldY = player.y + raySin[x] * distance;
+          }
+          const terrainHeight = getShooterTerrainHeight(worldX, worldY, player.level);
+          const farMix = Math.min(.38, distance / 25);
+          const nearMix = Math.max(0, 1 - distance / 7) * .12;
+          let cellX, cellY, localX, localY, tileIndex, grout;
+          if (theme.floorMaterial === "wood") {
+            const plankX = worldX * 1.35;
+            cellX = Math.floor(plankX);
+            cellY = Math.floor(worldY);
+            localX = plankX - cellX;
+            localY = worldY - cellY;
+            tileIndex = (cellX + cellY) & 1;
+            grout = localX < .025 || localX > .975 || localY < .025 || localY > .975;
+          } else {
+            cellY = Math.floor(worldY);
+            const offset = theme.floorMaterial === "paver" && Math.abs(cellY % 2) === 1 ? .5 : 0;
+            const shiftedX = worldX + offset;
+            cellX = Math.floor(shiftedX);
+            localX = shiftedX - cellX;
+            localY = worldY - cellY;
+            tileIndex = (cellX + cellY) & 1;
+            grout = localX < .025 || localX > .975 || localY < .025 || localY > .975;
+          }
+          const baseColor = grout ? theme.floorGrout : theme.floorTiles[tileIndex];
+          const spawnZone = spawnZones.find(zone =>
+            worldX >= zone.x && worldX < zone.x + zone.width &&
+            worldY >= zone.y && worldY < zone.y + zone.height);
+          const base = spawnZone
+            ? baseColor.map((channel, index) => Math.round(channel * .78 + spawnZone.color[index] * .22))
+            : baseColor;
+          const grain = theme.floorMaterial === "wood"
+            ? .965 + Math.sin(worldX * 24 + cellY * 3) * .025 + Math.sin(worldX * 57) * .01
+            : .975 + Math.sin(worldX * 17 + worldY * 29) * .018;
+          const index = (y * textureWidth + x) * 4;
+          for (let channel = 0; channel < 3; channel++) {
+            let value = base[channel] * (1 - farMix) + topColor[channel] * farMix;
+            value = value * (1 - nearMix) + nearColor[channel] * nearMix;
+            const slopeShade = Math.max(.88, Math.min(1.12, 1 - (terrainHeight - playerTerrain) * 1.2));
+            pixels[index + channel] = Math.max(0, Math.min(255, Math.round(value * grain * slopeShade)));
+          }
+          pixels[index + 3] = 255;
+        }
+      }
+      floorTextureContext.putImageData(image, 0, 0);
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(floorTextureCanvas, 0, horizon, width, height - horizon);
+      ctx.restore();
+    }
+
     function drawShooter() {
       if (!shooterState) return;
       const width = canvas.width;
       const height = canvas.height;
-      const jumpHeight = Math.sin(Math.max(0, Math.min(1, shooterState.player.jumpTimer / .72)) * Math.PI) * 32;
-      const crouchOffset = shooterState.player.crouched ? -18 : 0;
-      const horizon = height * .48 + jumpHeight + crouchOffset;
-      const fieldOfView = Math.PI / 3;
+      const horizon = getShooterHorizon(height);
+      const fieldOfView = shooterState.player.aiming ? Math.PI / 4 : Math.PI / 3;
       const rayWidth = 3;
       const wallDepths = [];
-      const theme = shooterCurrentMap.theme;
+      const theme = getShooterTheme();
+      const playerTerrain = getShooterTerrainHeight(
+        shooterState.player.x, shooterState.player.y, shooterState.player.level);
       const sky = ctx.createLinearGradient(0, 0, 0, horizon);
       sky.addColorStop(0, theme.skyTop);
       sky.addColorStop(1, theme.skyBottom);
@@ -1428,30 +1782,7 @@
       sunlight.addColorStop(1, "rgba(255,255,245,0)");
       ctx.fillStyle = sunlight;
       ctx.fillRect(0, 0, width, horizon);
-      const floor = ctx.createLinearGradient(0, horizon, 0, height);
-      floor.addColorStop(0, theme.floorTop);
-      floor.addColorStop(1, theme.floorBottom);
-      ctx.fillStyle = floor;
-      ctx.fillRect(0, horizon, width, height - horizon);
-      ctx.save();
-      ctx.strokeStyle = theme.floorLine;
-      ctx.globalAlpha = .25;
-      ctx.lineWidth = 2;
-      for (let line = 1; line <= 8; line++) {
-        const progress = line / 8;
-        const y = horizon + (height - horizon) * progress * progress;
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(width, y);
-        ctx.stroke();
-      }
-      for (let line = 0; line <= 8; line++) {
-        ctx.beginPath();
-        ctx.moveTo(width / 2, horizon);
-        ctx.lineTo(width * line / 8, height);
-        ctx.stroke();
-      }
-      ctx.restore();
+      drawShooterFloor(horizon, fieldOfView, theme);
 
       for (let x = 0; x < width; x += rayWidth) {
         const rayAngle = shooterState.player.angle + (x / width - .5) * fieldOfView;
@@ -1465,12 +1796,23 @@
         const correctedDistance = Math.max(.15, distance * Math.cos(rayAngle - shooterState.player.angle));
         wallDepths[Math.floor(x / rayWidth)] = correctedDistance;
         const wallHeight = Math.min(height, height * .8 / correctedDistance);
-        const top = horizon - wallHeight / 2;
-        const shade = Math.max(168, 255 - correctedDistance * 5.2);
         const hitX = shooterState.player.x + rayX * distance;
         const hitY = shooterState.player.y + rayY * distance;
+        const wallTerrain = getShooterTerrainHeight(hitX, hitY, shooterState.player.level);
+        const terrainOffset = (playerTerrain - wallTerrain) * height * .8 / correctedDistance;
+        const top = horizon - wallHeight / 2 + terrainOffset;
+        const shade = Math.max(168, 255 - correctedDistance * 5.2);
+        const wallU = Math.abs(rayX) > Math.abs(rayY) ? hitY : hitX;
+        const wallLocal = wallU - Math.floor(wallU);
+        const wallCellX = Math.floor(hitX);
+        const wallCellY = Math.floor(hitY);
+        const isPillar = (shooterCurrentMap.pillars || []).some(pillar =>
+          pillar.x === wallCellX && pillar.y === wallCellY);
+        const pillarFace = isPillar && wallLocal > .12 && wallLocal < .88;
         const sideShade = Math.abs(rayX) > Math.abs(rayY) ? .91 : 1;
-        const wallColor = theme.wall.map(channel => Math.round(channel * shade / 255 * sideShade));
+        const material = pillarFace ? theme.pillar : theme.wall;
+        const relief = pillarFace ? .88 + .12 * Math.sin((wallLocal - .12) / .76 * Math.PI) : 1;
+        const wallColor = material.map(channel => Math.round(channel * shade / 255 * sideShade * relief));
         const highlight = wallColor.map(channel => Math.min(255, channel + 22));
         const shadow = wallColor.map(channel => Math.round(channel * .76));
         const wallGradient = ctx.createLinearGradient(0, top, 0, top + wallHeight);
@@ -1479,20 +1821,68 @@
         wallGradient.addColorStop(1, `rgb(${shadow.join(",")})`);
         ctx.fillStyle = wallGradient;
         ctx.fillRect(x, top, rayWidth + 1, wallHeight);
-        const wallU = Math.abs(rayX) > Math.abs(rayY) ? hitY : hitX;
-        const wallSeam = Math.min(wallU % 1, 1 - wallU % 1);
+        if (pillarFace) {
+          const bandHeight = Math.max(2, wallHeight * .035);
+          ctx.save();
+          ctx.globalAlpha = .8;
+          ctx.fillStyle = theme.pillarTrim;
+          ctx.fillRect(x, top + wallHeight * .12, rayWidth, bandHeight);
+          ctx.fillRect(x, top + wallHeight * .82, rayWidth, bandHeight);
+          ctx.restore();
+          if (Math.abs(wallLocal - .34) < .02 || Math.abs(wallLocal - .66) < .02) {
+            ctx.fillStyle = "rgba(91,83,100,.2)";
+            ctx.fillRect(x, top + wallHeight * .17, rayWidth, wallHeight * .63);
+          }
+        } else if (wallHeight > 28) {
+          const panelIndex = Math.floor(wallU);
+          const panelLocal = wallLocal > .12 && wallLocal < .88;
+          if (panelLocal && theme.wallStyle === "acoustic" && panelIndex % 2 === 0) {
+            const panelTop = top + wallHeight * .2;
+            const panelHeight = wallHeight * .56;
+            ctx.fillStyle = theme.wallFeature;
+            ctx.fillRect(x, panelTop, rayWidth, panelHeight);
+            ctx.fillStyle = "rgba(255,255,255,.28)";
+            for (let slat = 1; slat < 5; slat++) {
+              ctx.fillRect(x, panelTop + panelHeight * slat / 5, rayWidth, Math.max(1, wallHeight * .009));
+            }
+          } else if (panelLocal && theme.wallStyle === "windows" && panelIndex % 3 === 1) {
+            const windowTop = top + wallHeight * .2;
+            const windowHeight = wallHeight * .48;
+            ctx.fillStyle = theme.wallFeature;
+            ctx.fillRect(x, windowTop, rayWidth, windowHeight);
+            ctx.fillStyle = "rgba(255,255,255,.46)";
+            ctx.fillRect(x, windowTop + windowHeight * .48, rayWidth, Math.max(1, wallHeight * .012));
+            if (wallLocal < .16 || wallLocal > .84 || Math.abs(wallLocal - .5) < .02) {
+              ctx.fillStyle = theme.wallFrame;
+              ctx.fillRect(x, windowTop, rayWidth, windowHeight);
+            }
+          } else if (panelLocal && theme.wallStyle === "storefront" && panelIndex % 3 === 0) {
+            const shopTop = top + wallHeight * .22;
+            const shopHeight = wallHeight * .52;
+            ctx.fillStyle = theme.wallFeature;
+            ctx.fillRect(x, shopTop, rayWidth, shopHeight);
+            ctx.fillStyle = theme.wallFrame;
+            ctx.fillRect(x, shopTop, rayWidth, Math.max(2, wallHeight * .045));
+            ctx.fillStyle = "rgba(255,255,255,.4)";
+            ctx.fillRect(x, shopTop + shopHeight * .55, rayWidth, Math.max(1, wallHeight * .012));
+            if (wallLocal < .15 || wallLocal > .85 || Math.abs(wallLocal - .5) < .02) {
+              ctx.fillStyle = theme.wallFrame;
+              ctx.fillRect(x, shopTop, rayWidth, shopHeight);
+            }
+          }
+        }
+        const wallSeam = Math.min(wallLocal, 1 - wallLocal);
         if (wallSeam < .035) {
           ctx.save();
           ctx.globalAlpha = .28;
-          ctx.fillStyle = theme.wallAccent;
+          ctx.fillStyle = isPillar ? theme.pillarTrim : theme.wallAccent;
           ctx.fillRect(x, top, rayWidth, wallHeight);
           ctx.restore();
         }
       }
 
-      drawShooterDecorations(wallDepths, fieldOfView, horizon, rayWidth);
       const visibleEnemies = shooterState.enemies
-        .filter(enemy => enemy.alive)
+        .filter(enemy => enemy.alive && enemy.level === shooterState.player.level)
         .map(enemy => {
           const dx = enemy.x - shooterState.player.x;
           const dy = enemy.y - shooterState.player.y;
@@ -1503,20 +1893,20 @@
         .filter(item => Math.abs(item.angle) < fieldOfView * .72 &&
           shooterHasLineOfSight(shooterState.player, item.enemy))
         .sort((a, b) => b.distance - a.distance);
+      const visibleAllies = shooterState.allies
+        .filter(ally => ally.alive && ally.level === shooterState.player.level)
+        .map(ally => {
+          const dx = ally.x - shooterState.player.x;
+          const dy = ally.y - shooterState.player.y;
+          const distance = Math.hypot(dx, dy);
+          const angle = normalizeAngle(Math.atan2(dy, dx) - shooterState.player.angle);
+          return {ally, distance, angle};
+        })
+        .filter(item => Math.abs(item.angle) < fieldOfView * .72 &&
+          shooterHasLineOfSight(shooterState.player, item.ally))
+        .sort((a, b) => b.distance - a.distance);
 
-      visibleEnemies.forEach(item => {
-        const screenX = width / 2 + Math.tan(item.angle) / Math.tan(fieldOfView / 2) * width / 2;
-        const depth = wallDepths[Math.max(0, Math.min(wallDepths.length - 1, Math.floor(screenX / rayWidth)))];
-        if (item.distance > depth + .15) return;
-        const spriteHeight = Math.min(360, height * .8 / item.distance);
-        drawShooterCharacter(item.enemy, screenX, horizon, spriteHeight);
-        const barWidth = spriteHeight * .42;
-        const top = horizon - spriteHeight * .48;
-        ctx.fillStyle = "rgba(30,20,40,.75)";
-        ctx.fillRect(screenX - barWidth / 2, top - 13, barWidth, 7);
-        ctx.fillStyle = "#92e3a8";
-        ctx.fillRect(screenX - barWidth / 2, top - 13, barWidth * Math.max(0, item.enemy.hp) / 100, 7);
-      });
+      drawShooterSceneBillboards(wallDepths, fieldOfView, horizon, rayWidth, visibleEnemies, visibleAllies);
 
       drawShooterMarker(shooterState.site, shooterState.site.name, "#ffd66b", wallDepths, fieldOfView, horizon, rayWidth);
       if (shooterState.bomb.planted) {
@@ -1529,7 +1919,9 @@
       ctx.fillStyle = "#fff";
       ctx.textAlign = "center";
       ctx.font = "bold 15px Microsoft YaHei";
-      const roleName = shooterState.role === "attack" ? "进攻方" : "防守方";
+      const teamName = shooterState.role === "attack" ? "C" : "CT";
+      const floorName = shooterState.player.level === 1 ? "二层连廊" : "地面层";
+      const roleName = `${teamName} · ${floorName} · ${shooterState.role === "attack" ? "进攻方" : "防守方"}`;
       const clock = shooterState.bomb.planted
         ? `装置 ${Math.ceil(shooterState.bomb.timeLeft)}s`
         : `${Math.ceil(shooterState.timeLeft)}s`;
@@ -1541,7 +1933,31 @@
       drawShooterInstrument();
       ctx.strokeStyle = shooterState.hitMarker > 0 ? "#ffd66b" : "rgba(255,255,255,.9)";
       ctx.lineWidth = 3;
-      const cx = width / 2, cy = horizon + 16;
+      const cx = width / 2, cy = height / 2;
+      const nearbyStair = (shooterCurrentMap.stairs || []).find(link =>
+        link.from.level === shooterState.player.level &&
+        Math.hypot(link.from.x - shooterState.player.x, link.from.y - shooterState.player.y) <= .85);
+      if (shooterState.player.aiming) {
+        ctx.fillStyle = "rgba(255,255,255,.9)";
+        ctx.font = "bold 12px Microsoft YaHei";
+        ctx.textAlign = "center";
+        ctx.fillText("瞄准中 · Z", cx, cy + 29);
+      }
+      if (nearbyStair) {
+        ctx.fillStyle = "#fff1bd";
+        ctx.font = "bold 12px Microsoft YaHei";
+        ctx.textAlign = "center";
+        ctx.fillText(nearbyStair.to.level === 1 ? "沿楼梯走上二层" : "沿楼梯走回地面", cx, cy + 47);
+      }
+      if (shooterState.hitFeedback && shooterState.hitFeedback.timer > 0) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, shooterState.hitFeedback.timer * 2.5);
+        ctx.fillStyle = shooterState.hitFeedback.color;
+        ctx.font = "bold 16px Microsoft YaHei";
+        ctx.textAlign = "center";
+        ctx.fillText(`${shooterState.hitFeedback.part} · ${shooterState.hitFeedback.damage} 伤害`, cx, cy - 25);
+        ctx.restore();
+      }
       ctx.beginPath();
       ctx.moveTo(cx - 11, cy); ctx.lineTo(cx - 4, cy);
       ctx.moveTo(cx + 4, cy); ctx.lineTo(cx + 11, cy);
@@ -1711,7 +2127,7 @@
       ctx.beginPath();
       ctx.ellipse(centerX, headY + headRadius * .12, headRadius, headRadius * 1.03, 0, 0, Math.PI * 2);
       ctx.fill();
-      if (enemy.image.complete && enemy.image.naturalWidth > 0) {
+      if (enemy.image && enemy.image.complete && enemy.image.naturalWidth > 0) {
         ctx.save();
         ctx.beginPath();
         ctx.ellipse(centerX, headY + headRadius * .08, headRadius * .93, headRadius * .94, 0, 0, Math.PI * 2);
@@ -1771,6 +2187,7 @@
       ctx.restore();
     }
 
+
     function drawShooterMarker(marker, label, color, wallDepths, fieldOfView, horizon, rayWidth) {
       const dx = marker.x - shooterState.player.x;
       const dy = marker.y - shooterState.player.y;
@@ -1780,14 +2197,18 @@
       const x = canvas.width / 2 + Math.tan(angle) / Math.tan(fieldOfView / 2) * canvas.width / 2;
       const depth = wallDepths[Math.max(0, Math.min(wallDepths.length - 1, Math.floor(x / rayWidth)))];
       if (distance > depth) return;
-      const y = horizon + Math.min(170, 95 / distance);
+      const playerTerrain = getShooterTerrainHeight(
+        shooterState.player.x, shooterState.player.y, shooterState.player.level);
+      const markerTerrain = getShooterTerrainHeight(marker.x, marker.y, marker.level || 0);
+      const y = horizon + Math.min(170, 95 / distance) +
+        (playerTerrain - markerTerrain) * canvas.height * .8 / distance;
       ctx.fillStyle = color;
       ctx.font = `900 ${Math.max(14, Math.min(26, 34 / distance))}px Microsoft YaHei`;
       ctx.textAlign = "center";
       ctx.fillText(label, x, y);
     }
 
-    function drawShooterDecorations(wallDepths, fieldOfView, horizon, rayWidth) {
+    function drawShooterSceneBillboards(wallDepths, fieldOfView, horizon, rayWidth, visibleEnemies, visibleAllies) {
       const visible = (shooterCurrentMap.decorations || [])
         .map(prop => {
           const dx = prop.x - shooterState.player.x;
@@ -1796,17 +2217,52 @@
           const angle = normalizeAngle(Math.atan2(dy, dx) - shooterState.player.angle);
           return {prop, distance, angle};
         })
-        .filter(item => Math.abs(item.angle) < fieldOfView * .49 && item.distance > .1)
+        .filter(item => (item.prop.level || 0) === shooterState.player.level &&
+          Math.abs(item.angle) < fieldOfView * .49 && item.distance > .1)
         .sort((a, b) => b.distance - a.distance);
+      const playerTerrain = getShooterTerrainHeight(
+        shooterState.player.x, shooterState.player.y, shooterState.player.level);
 
-      visible.forEach(item => {
+      const sceneObjects = [
+        ...visible.map(item => ({...item, kind:"decoration"})),
+        ...visibleEnemies.map(item => ({...item, kind:"enemy", actor:item.enemy})),
+        ...visibleAllies.map(item => ({...item, kind:"ally", actor:item.ally}))
+      ].sort((a, b) => b.distance - a.distance);
+
+      sceneObjects.forEach(item => {
+        if (item.kind !== "decoration") {
+          const screenX = canvas.width / 2 +
+            Math.tan(item.angle) / Math.tan(fieldOfView / 2) * canvas.width / 2;
+          const depth = wallDepths[Math.max(0, Math.min(wallDepths.length - 1, Math.floor(screenX / rayWidth)))];
+          if (item.distance > depth + .15) return;
+          const spriteHeight = Math.min(260, canvas.height * .65 / item.distance);
+          const enemyTerrain = getShooterTerrainHeight(item.actor.x, item.actor.y, item.actor.level);
+          const enemyHorizon = horizon +
+            (playerTerrain - enemyTerrain) * canvas.height * .8 / item.distance;
+          drawShooterCharacter(item.actor, screenX, enemyHorizon, spriteHeight);
+          const barWidth = spriteHeight * .42;
+          const top = enemyHorizon - spriteHeight * .48;
+          ctx.fillStyle = "rgba(30,20,40,.75)";
+          ctx.fillRect(screenX - barWidth / 2, top - 13, barWidth, 7);
+          ctx.fillStyle = item.kind === "ally" ? "#8ee6e0" : "#92e3a8";
+          ctx.fillRect(screenX - barWidth / 2, top - 13, barWidth * Math.max(0, item.actor.hp) / 100, 7);
+          if (item.kind === "ally") {
+            ctx.fillStyle = "#d9ffff";
+            ctx.font = "bold 10px Microsoft YaHei";
+            ctx.textAlign = "center";
+            ctx.fillText(item.actor.name, screenX, top - 17);
+          }
+          return;
+        }
         const x = canvas.width / 2 +
           Math.tan(item.angle) / Math.tan(fieldOfView / 2) * canvas.width / 2;
         const depth = wallDepths[Math.max(0, Math.min(wallDepths.length - 1, Math.floor(x / rayWidth)))];
         if (item.distance > depth + .12) return;
         const height = Math.min(175, canvas.height * .6 / item.distance);
         const width = height * .64;
-        const groundY = horizon + height * .46;
+        const propTerrain = getShooterTerrainHeight(item.prop.x, item.prop.y, item.prop.level || 0);
+        const groundY = horizon + height * .46 +
+          (playerTerrain - propTerrain) * canvas.height * .8 / item.distance;
         const color = item.prop.color;
 
         ctx.save();
@@ -1917,6 +2373,83 @@
             ctx.arc(flowerX, flowerY, width * .08, 0, Math.PI * 2);
             ctx.fill();
           }
+        } else if (item.prop.type === "mezzanine") {
+          const deckWidth = width * 1.8;
+          const deckY = groundY - height * .78;
+          const deckThickness = Math.max(4, height * .08);
+          ctx.fillStyle = "rgba(48,43,61,.38)";
+          ctx.fillRect(x - deckWidth / 2, deckY, deckWidth, deckThickness);
+          ctx.fillStyle = item.prop.color;
+          ctx.beginPath();
+          ctx.moveTo(x - deckWidth / 2, deckY);
+          ctx.lineTo(x + deckWidth / 2, deckY);
+          ctx.lineTo(x + deckWidth * .42, deckY - height * .07);
+          ctx.lineTo(x - deckWidth * .42, deckY - height * .07);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = "#f4e9d8";
+          ctx.lineWidth = Math.max(1, height * .02);
+          ctx.beginPath();
+          ctx.moveTo(x - deckWidth * .42, deckY - height * .09);
+          ctx.lineTo(x + deckWidth * .42, deckY - height * .09);
+          ctx.moveTo(x - deckWidth * .42, deckY - height * .09);
+          ctx.lineTo(x - deckWidth * .42, deckY - height * .23);
+          ctx.moveTo(x + deckWidth * .42, deckY - height * .09);
+          ctx.lineTo(x + deckWidth * .42, deckY - height * .23);
+          for (let post = -2; post <= 2; post++) {
+            const postX = x + post * deckWidth * .16;
+            ctx.moveTo(postX, deckY - height * .09);
+            ctx.lineTo(postX, deckY - height * .2);
+          }
+          ctx.stroke();
+        } else if (item.prop.type === "stairs") {
+          const stepCount = 6;
+          ctx.fillStyle = "#5f5968";
+          ctx.beginPath();
+          ctx.ellipse(x, groundY + 2, width * .5, height * .06, 0, 0, Math.PI * 2);
+          ctx.fill();
+          for (let step = 0; step < stepCount; step++) {
+            const progress = step / (stepCount - 1);
+            const stepWidth = width * (.92 - progress * .18);
+            const stepX = x - stepWidth / 2;
+            const stepY = groundY - height * (.08 + step * .105);
+            const riserHeight = height * .075;
+            const treadDepth = height * .065;
+            ctx.fillStyle = step % 2 ? "#9977ad" : item.prop.color;
+            ctx.fillRect(stepX, stepY, stepWidth, riserHeight);
+            ctx.fillStyle = "rgba(255,255,255,.5)";
+            ctx.beginPath();
+            ctx.moveTo(stepX, stepY);
+            ctx.lineTo(stepX + stepWidth, stepY);
+            ctx.lineTo(stepX + stepWidth - treadDepth * .35, stepY - treadDepth);
+            ctx.lineTo(stepX + treadDepth * .35, stepY - treadDepth);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = "rgba(45,39,54,.35)";
+            ctx.fillRect(stepX, stepY + riserHeight * .72, stepWidth, riserHeight * .28);
+          }
+          ctx.strokeStyle = "#6d6576";
+          ctx.lineWidth = Math.max(1, height * .025);
+          ctx.beginPath();
+          ctx.moveTo(x - width * .5, groundY - height * .08);
+          ctx.lineTo(x - width * .4, groundY - height * .72);
+          ctx.moveTo(x + width * .5, groundY - height * .08);
+          ctx.lineTo(x + width * .4, groundY - height * .72);
+          ctx.stroke();
+        } else if (item.prop.type === "railing") {
+          ctx.strokeStyle = item.prop.color;
+          ctx.lineWidth = Math.max(2, height * .035);
+          ctx.beginPath();
+          ctx.moveTo(x - width * .48, groundY - height * .28);
+          ctx.lineTo(x + width * .48, groundY - height * .28);
+          ctx.moveTo(x - width * .48, groundY - height * .52);
+          ctx.lineTo(x + width * .48, groundY - height * .52);
+          for (let post = -2; post <= 2; post++) {
+            const postX = x + post * width * .19;
+            ctx.moveTo(postX, groundY - height * .54);
+            ctx.lineTo(postX, groundY - height * .14);
+          }
+          ctx.stroke();
         } else {
           ctx.fillStyle = "#806c9a";
           ctx.beginPath();
@@ -1941,7 +2474,7 @@
     function drawShooterMiniMap() {
       const tile = 9;
       const left = 16, top = 16;
-      const theme = shooterCurrentMap.theme;
+      const theme = getShooterTheme();
       ctx.fillStyle = "rgba(255,255,255,.84)";
       ctx.fillRect(left - 5, top - 5, shooterMap[0].length * tile + 10, shooterMap.length * tile + 10);
       ctx.strokeStyle = theme.wallAccent;
@@ -1951,22 +2484,54 @@
         ctx.fillStyle = value === "1" ? theme.minimapWall : theme.minimapFloor;
         ctx.fillRect(left + x * tile, top + y * tile, tile - 1, tile - 1);
       }));
-      shooterSites.forEach(site => {
+      if (shooterState.player.level === 0) {
+        Object.entries(shooterCurrentMap.spawns).forEach(([team, side]) => {
+          ctx.save();
+          ctx.globalAlpha = .38;
+          ctx.fillStyle = side.color;
+          ctx.fillRect(left + side.zone.x * tile, top + side.zone.y * tile,
+            side.zone.width * tile - 1, side.zone.height * tile - 1);
+          ctx.globalAlpha = 1;
+          ctx.font = "bold 11px Arial";
+          ctx.textAlign = "center";
+          ctx.fillText(team, left + (side.zone.x + side.zone.width / 2) * tile,
+            top + (side.zone.y + side.zone.height / 2) * tile + 4);
+          ctx.restore();
+        });
+      }
+      shooterSites.filter(site => (site.level || 0) === shooterState.player.level).forEach(site => {
         ctx.fillStyle = site.name === shooterState.site.name ? "#ffd66b" : "#e2bb82";
         ctx.fillRect(left + Math.floor(site.x) * tile + 2, top + Math.floor(site.y) * tile + 2, 5, 5);
       });
-      if (shooterState.bomb.planted) {
+      if (shooterState.bomb.planted && shooterState.bomb.level === shooterState.player.level) {
         ctx.fillStyle = "#ff70a6";
         ctx.beginPath();
         ctx.arc(left + shooterState.bomb.x * tile, top + shooterState.bomb.y * tile, 3.5, 0, Math.PI * 2);
         ctx.fill();
       }
-      shooterState.enemies.filter(enemy => enemy.alive).forEach(enemy => {
+      (shooterCurrentMap.stairs || []).filter(link => link.from.level === shooterState.player.level).forEach(link => {
+        ctx.fillStyle = "#fff1bd";
+        ctx.font = "bold 9px Microsoft YaHei";
+        ctx.textAlign = "center";
+        ctx.fillText("楼", left + link.from.x * tile, top + link.from.y * tile + 3);
+      });
+      shooterState.allies.filter(ally => ally.alive && ally.level === shooterState.player.level).forEach(ally => {
+        ctx.fillStyle = "#35aeb4";
+        ctx.beginPath();
+        ctx.arc(left + ally.x * tile, top + ally.y * tile, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      shooterState.enemies.filter(enemy => enemy.alive && enemy.level === shooterState.player.level).forEach(enemy => {
         ctx.fillStyle = "#ff849c";
         ctx.beginPath();
         ctx.arc(left + enemy.x * tile, top + enemy.y * tile, 2.5, 0, Math.PI * 2);
         ctx.fill();
       });
+      ctx.fillStyle = "#493f5c";
+      ctx.font = "bold 10px Microsoft YaHei";
+      ctx.textAlign = "center";
+      ctx.fillText(shooterState.player.level === 1 ? "二层连廊" : "地面层",
+        left + shooterMap[0].length * tile / 2, top + shooterMap.length * tile + 13);
       ctx.fillStyle = "#8ee6c4";
       ctx.beginPath();
       ctx.arc(left + shooterState.player.x * tile, top + shooterState.player.y * tile, 3, 0, Math.PI * 2);
@@ -2349,6 +2914,7 @@
     }
 
     function startShooterRound(newMatch) {
+      clearTouchControls();
       const round = newMatch || !shooterState ? 1 : shooterState.round + 1;
       const wins = newMatch || !shooterState
         ? Number(localStorage.getItem("popipaShooterWins")) || 0
@@ -2357,34 +2923,57 @@
       shooterMap = shooterCurrentMap.layout;
       shooterSites = shooterCurrentMap.sites;
       const role = round % 2 === 1 ? "attack" : "defend";
+      const playerSide = shooterCurrentMap.spawns[role === "attack" ? "C" : "CT"];
+      const opponentSide = shooterCurrentMap.spawns[role === "attack" ? "CT" : "C"];
       const site = shooterSites[Math.floor(Math.random() * shooterSites.length)];
-      const starts = role === "attack"
-        ? [{x:5.5,y:1.5},{x:8.5,y:9.5},{x:6.5,y:5.5}]
-        : [{x:1.5,y:2.5},{x:1.5,y:5.5},{x:1.5,y:9.5}];
+      const starts = opponentSide.enemies;
       shooterState = {
         round, wins, role, site,
         instrument:selectedShooterInstrument,
         player:{
-          x:role === "attack" ? 2.5 : 9.5,
-          y:5.5,
-          angle:role === "attack" ? 0 : Math.PI,
+          ...playerSide.player,
+          level:0,
+          aimPitch:0,
+          aiming:false,
           hp:100,
           jumpTimer:0,
           crouched:false
         },
-        enemies:starts.map((position, index) => ({
-          ...position,
-          name:["Pastel＊Palettes","Roselia","Morfonica"][index],
-          image:shooterPortraits[index],
-          sprite:getChibiSprite(shooterPortraits[index]),
-          color:["#e989b4","#6871c8","#65a9c5"][index],
-          accent:["#ffd66b","#ffacd1","#8ee6e0"][index],
-          hp:100,
-          alive:true,
-          carrier:role === "defend" && index === 0,
-          speed:.7 + index * .06,
-          fireCooldown:1.2 + index * .25
-        })),
+        allies:playerSide.teammates.map((position, index) => {
+          const image = popipaTeammateImages[index];
+          const ally = {
+            ...position,
+            level:0,
+            name:["花园多惠","牛込里美","山吹沙绫","市谷有咲"][index],
+            image,
+            sprite:getChibiSprite(image),
+            color:["#76c9d2","#8bd4b2","#a5a0e8","#f2aa8c"][index],
+            accent:["#8ee6e0","#b5f0cc","#d0c4ff","#ffd3a3"][index],
+            hp:100,
+            alive:true,
+            speed:.8 + index * .04,
+            fireCooldown:.8 + index * .22
+          };
+          return ally;
+        }),
+        enemies:starts.map((position, index) => {
+          const image = popipaCharacterImages[index];
+          const enemy = {
+            ...position,
+            level:0,
+            name:["Pastel＊Palettes","Roselia","Morfonica","RAISE A SUILEN","Afterglow"][index],
+            image,
+            sprite:getChibiSprite(image),
+            color:["#e989b4","#6871c8","#65a9c5","#8b7fd1","#e66a75"][index],
+            accent:["#ffd66b","#ffacd1","#8ee6e0","#c1a8ff","#ffc07e"][index],
+            hp:100,
+            alive:true,
+            carrier:role === "defend" && index === 0,
+            speed:.62 + index * .045,
+            fireCooldown:1.2 + index * .25
+          };
+          return enemy;
+        }),
         timeLeft:60,
         bomb:{planted:false,x:site.x,y:site.y,timeLeft:0},
         plantProgress:0,
@@ -2398,6 +2987,7 @@
         shotCooldown:0,
         hitFlash:0,
         hitMarker:0,
+        hitFeedback:null,
         muzzleFlash:0,
         roundComplete:false
       };
@@ -2429,17 +3019,23 @@
       levelEl.textContent = shooterState.round;
       bestScoreEl.textContent = shooterState.wins;
       if (shooterState.bomb.planted) {
-        effectStatusEl.textContent = `${shooterState.instrument.name} · 节拍装置已启动 · 音符 ${shooterState.ammo}/${shooterState.reserve}`;
+        effectStatusEl.textContent = `队友 ${shooterState.allies.filter(ally => ally.alive).length}/${shooterState.allies.length} · ${shooterState.instrument.name} · 节拍装置已启动 · 音符 ${shooterState.ammo}/${shooterState.reserve}`;
       } else if (shooterState.role === "attack") {
-        effectStatusEl.textContent = `${shooterState.instrument.name} · 进攻方：前往 ${shooterState.site.name} 并按住 E 安放 · 音符 ${shooterState.ammo}/${shooterState.reserve}`;
+        effectStatusEl.textContent = `队友 ${shooterState.allies.filter(ally => ally.alive).length}/${shooterState.allies.length} · ${shooterState.instrument.name} · 进攻方：前往 ${shooterState.site.name} 并按住 E 安放 · 音符 ${shooterState.ammo}/${shooterState.reserve}`;
       } else {
-        effectStatusEl.textContent = `${shooterState.instrument.name} · 防守方：阻止对手安放并拆除装置 · 音符 ${shooterState.ammo}/${shooterState.reserve}`;
+        effectStatusEl.textContent = `队友 ${shooterState.allies.filter(ally => ally.alive).length}/${shooterState.allies.length} · ${shooterState.instrument.name} · 防守方：阻止对手安放并拆除装置 · 音符 ${shooterState.ammo}/${shooterState.reserve}`;
       }
     }
 
     function updateShooterScoreboard() {
       if (!shooterState) return;
       rivalScoresEl.replaceChildren();
+      const livingAllies = shooterState.allies.filter(ally => ally.alive).length;
+      const allyTag = document.createElement("span");
+      allyTag.className = "rival-score";
+      allyTag.style.borderColor = "#8ee6e0";
+      allyTag.textContent = `队友 ${livingAllies}/${shooterState.allies.length}`;
+      rivalScoresEl.append(allyTag);
       shooterState.enemies.forEach(enemy => {
         const tag = document.createElement("span");
         tag.className = "rival-score";
@@ -2472,6 +3068,7 @@
         planted:true,
         x:shooterState.site.x,
         y:shooterState.site.y,
+        level:shooterState.site.level || 0,
         timeLeft:18
       };
       shooterState.plantProgress = 0;
@@ -2510,6 +3107,73 @@
       draw();
     }
 
+    function updateMobileMovement(timestamp) {
+      mobileMovementFrame = 0;
+      if (gameMode !== "shooter" || !running || paused || !shooterState) {
+        mobileMotion.forward = 0;
+        mobileMotion.strafe = 0;
+        mobileMotion.turn = 0;
+        mobileLastFrameTime = 0;
+        return;
+      }
+
+      const target = {forward:0, strafe:0, turn:0};
+      mobileTouchControls.forEach(control => {
+        if (control.kind === "move") {
+          target.forward -= control.inputY || 0;
+          target.strafe += control.inputX || 0;
+        }
+      });
+      mobileHeldActions.forEach(action => {
+        if (action === "forward") target.forward += 1;
+        else if (action === "back") target.forward -= 1;
+        else if (action === "strafe-left") target.strafe -= 1;
+        else if (action === "strafe-right") target.strafe += 1;
+        else if (action === "turn-left") target.turn -= 1;
+        else if (action === "turn-right") target.turn += 1;
+      });
+
+      const moveLength = Math.hypot(target.forward, target.strafe);
+      if (moveLength > 1) {
+        target.forward /= moveLength;
+        target.strafe /= moveLength;
+      }
+      target.turn = Math.max(-1, Math.min(1, target.turn));
+
+      const dt = mobileLastFrameTime
+        ? Math.min(.05, Math.max(0, (timestamp - mobileLastFrameTime) / 1000))
+        : 1 / 60;
+      mobileLastFrameTime = timestamp;
+      const smoothing = 1 - Math.exp(-14 * dt);
+      mobileMotion.forward += (target.forward - mobileMotion.forward) * smoothing;
+      mobileMotion.strafe += (target.strafe - mobileMotion.strafe) * smoothing;
+      mobileMotion.turn += (target.turn - mobileMotion.turn) * smoothing;
+
+      const moving = Math.abs(mobileMotion.forward) + Math.abs(mobileMotion.strafe) +
+        Math.abs(mobileMotion.turn) > .005;
+      if (moving) {
+        const player = shooterState.player;
+        const speed = player.crouched ? 1.5 : 2.8;
+        const angle = player.angle;
+        const dx = (Math.cos(angle) * mobileMotion.forward +
+          Math.cos(angle + Math.PI / 2) * mobileMotion.strafe) * speed * dt;
+        const dy = (Math.sin(angle) * mobileMotion.forward +
+          Math.sin(angle + Math.PI / 2) * mobileMotion.strafe) * speed * dt;
+        if (dx || dy) moveShooterEntity(player, dx, dy);
+        player.angle = normalizeAngle(player.angle + mobileMotion.turn * 1.5 * dt);
+        draw();
+      }
+
+      const hasInput = Math.hypot(target.forward, target.strafe) > .005 ||
+        Math.abs(target.turn) > .005;
+      if (hasInput || moving) mobileMovementFrame = requestAnimationFrame(updateMobileMovement);
+      else mobileLastFrameTime = 0;
+    }
+
+    function startMobileMovement() {
+      if (!mobileMovementFrame) mobileMovementFrame = requestAnimationFrame(updateMobileMovement);
+    }
+
     function jumpShooter() {
       if (!running || paused || !shooterState || shooterState.player.jumpTimer > 0) return;
       shooterState.player.crouched = false;
@@ -2543,19 +3207,42 @@
       shooterState.shotCooldown = shooterState.instrument.cooldown;
       shooterState.muzzleFlash = .12;
       const player = shooterState.player;
+      const aimHorizon = getShooterHorizon(canvas.height);
+      const playerTerrain = getShooterTerrainHeight(player.x, player.y, player.level);
+      const aimTolerance = player.aiming ? 1.4 : 1;
       const target = shooterState.enemies
         .filter(enemy => enemy.alive)
-        .map(enemy => ({
-          enemy,
-          distance:shooterDistance(player, enemy),
-          angle:Math.abs(normalizeAngle(Math.atan2(enemy.y - player.y, enemy.x - player.x) - player.angle))
-        }))
-        .filter(item => item.distance < shooterState.instrument.range && item.angle < shooterState.instrument.accuracy &&
+        .map(enemy => {
+          const distance = shooterDistance(player, enemy);
+          const spriteHeight = Math.min(260, canvas.height * .65 / distance);
+          const enemyTerrain = getShooterTerrainHeight(enemy.x, enemy.y, enemy.level);
+          const enemyHorizon = aimHorizon +
+            (playerTerrain - enemyTerrain) * canvas.height * .8 / distance;
+          const spriteTop = enemyHorizon - spriteHeight * .51;
+          const impactPosition = (canvas.height / 2 - spriteTop) / spriteHeight;
+          const hitPart = impactPosition < .28
+            ? {part:"头部", multiplier:2, color:"#ffd66b"}
+            : impactPosition < .72
+              ? {part:"躯干", multiplier:1, color:"#fff1bd"}
+              : {part:"腿部", multiplier:.65, color:"#8ee6e0"};
+          return {
+            enemy,
+            distance,
+            impactPosition,
+            hitPart,
+            angle:Math.abs(normalizeAngle(Math.atan2(enemy.y - player.y, enemy.x - player.x) - player.angle))
+          };
+        })
+        .filter(item => item.distance < shooterState.instrument.range &&
+          item.angle < shooterState.instrument.accuracy * aimTolerance &&
+          item.impactPosition > .05 && item.impactPosition < .95 &&
           shooterHasLineOfSight(player, item.enemy))
         .sort((a, b) => a.distance - b.distance)[0];
       if (target) {
-        target.enemy.hp -= shooterState.instrument.damage;
+        const damage = Math.round(shooterState.instrument.damage * target.hitPart.multiplier);
+        target.enemy.hp -= damage;
         shooterState.hitMarker = .2;
+        shooterState.hitFeedback = {part:target.hitPart.part, damage, color:target.hitPart.color, timer:.85};
         if (target.enemy.hp <= 0) {
           target.enemy.alive = false;
           shooterState.kills += 1;
@@ -2576,6 +3263,10 @@
       s.hitFlash = Math.max(0, s.hitFlash - dt);
       s.hitMarker = Math.max(0, s.hitMarker - dt);
       s.muzzleFlash = Math.max(0, s.muzzleFlash - dt);
+      if (s.hitFeedback) {
+        s.hitFeedback.timer -= dt;
+        if (s.hitFeedback.timer <= 0) s.hitFeedback = null;
+      }
       if (s.reloadTimer > 0) {
         s.reloadTimer -= dt;
         if (s.reloadTimer <= 0) {
@@ -2589,6 +3280,7 @@
       if (!s.bomb.planted) s.timeLeft -= dt;
       else s.bomb.timeLeft -= dt;
       updateShooterEnemies(dt);
+      if (running) updateShooterAllies(dt);
       if (!running) return;
 
       const aliveEnemies = s.enemies.filter(enemy => enemy.alive);
@@ -2652,34 +3344,124 @@
       draw();
     }
 
+    function updateShooterAllies(dt) {
+      const s = shooterState;
+      const allyDamage = currentDifficulty === "hard" ? 8 : currentDifficulty === "normal" ? 6 : 4;
+      s.allies.forEach((ally, index) => {
+        if (!running || !ally.alive) return;
+        const targetEnemy = s.enemies
+          .filter(enemy => enemy.alive)
+          .map(enemy => {
+            const stair = enemy.level === ally.level ? null : (shooterCurrentMap.stairs || []).find(link =>
+              link.from.level === ally.level && link.to.level === enemy.level);
+            const distance = enemy.level === ally.level
+              ? shooterDistance(ally, enemy)
+              : stair
+                ? Math.hypot(ally.x - stair.from.x, ally.y - stair.from.y) +
+                  Math.hypot(stair.to.x - enemy.x, stair.to.y - enemy.y) + .8
+                : Infinity;
+            return {enemy, stair, distance};
+          })
+          .sort((a, b) => a.distance - b.distance)[0];
+        if (!targetEnemy || !Number.isFinite(targetEnemy.distance)) return;
+
+        let moveTarget = targetEnemy.stair ? targetEnemy.stair.from : targetEnemy.enemy;
+        if (!targetEnemy.stair) {
+          const offsets = [
+            {x:-2.2,y:-2.2},{x:2.2,y:-2.2},{x:-2.2,y:2.2},{x:2.2,y:2.2}
+          ];
+          const offset = offsets[index % offsets.length];
+          const formationTarget = {
+            x:targetEnemy.enemy.x + offset.x,
+            y:targetEnemy.enemy.y + offset.y,
+            level:targetEnemy.enemy.level
+          };
+          if (!shooterWallAt(formationTarget.x, formationTarget.y, ally.level)) {
+            moveTarget = formationTarget;
+          }
+        }
+        const moveDistance = shooterDistance(ally, moveTarget);
+        if (moveDistance > .85) {
+          const step = Math.min(moveDistance - .7, ally.speed * dt);
+          moveShooterEntity(ally,
+            (moveTarget.x - ally.x) / moveDistance * step,
+            (moveTarget.y - ally.y) / moveDistance * step);
+        }
+
+        const attackDistance = shooterDistance(ally, targetEnemy.enemy);
+        if (attackDistance <= 7 && shooterHasLineOfSight(ally, targetEnemy.enemy)) {
+          ally.fireCooldown -= dt;
+          if (ally.fireCooldown <= 0) {
+            targetEnemy.enemy.hp -= allyDamage;
+            ally.fireCooldown = 1.55 + Math.random() * .55;
+            if (targetEnemy.enemy.hp <= 0) {
+              targetEnemy.enemy.alive = false;
+              showToast(`${ally.name} 掩护击退 ${targetEnemy.enemy.name}`, "reward");
+              updateShooterScoreboard();
+            }
+          }
+        }
+      });
+    }
+
     function updateShooterEnemies(dt) {
       const s = shooterState;
       const difficultyDamage = currentDifficulty === "hard" ? 12 : currentDifficulty === "normal" ? 8 : 5;
       s.enemies.forEach(enemy => {
         if (!running || !enemy.alive) return;
-        let target = s.player;
+        const enemyLevel = enemy.level || 0;
+        const combatTarget = [s.player, ...s.allies.filter(ally => ally.alive)]
+          .filter(actor => (actor.level || 0) === enemyLevel)
+          .sort((a, b) => shooterDistance(enemy, a) - shooterDistance(enemy, b))
+          .find(actor => shooterHasLineOfSight(enemy, actor));
+        let target = combatTarget || s.player;
         if (s.role === "defend" && enemy.carrier && !s.bomb.planted) target = s.site;
         else if (s.bomb.planted && s.role === "attack") target = s.bomb;
-        const distance = shooterDistance(enemy, target);
+        let moveTarget = target;
+        const targetLevel = target.level || 0;
+        if (enemyLevel !== targetLevel) {
+          const stair = (shooterCurrentMap.stairs || []).find(link =>
+            link.from.level === enemyLevel && link.to.level === targetLevel);
+          if (!stair) return;
+          const stairDistance = Math.hypot(enemy.x - stair.from.x, enemy.y - stair.from.y);
+          if (stairDistance <= .4) {
+            enemy.level = stair.to.level;
+            enemy.x = stair.to.x;
+            enemy.y = stair.to.y;
+          } else {
+            moveTarget = stair.from;
+          }
+        }
+        const distance = shooterDistance(enemy, moveTarget);
         if (distance > .65) {
           const step = Math.min(distance - .55, enemy.speed * dt);
-          moveShooterEntity(enemy, (target.x - enemy.x) / distance * step, (target.y - enemy.y) / distance * step);
+          moveShooterEntity(enemy, (moveTarget.x - enemy.x) / distance * step,
+            (moveTarget.y - enemy.y) / distance * step);
         }
-        const playerDistance = shooterDistance(enemy, s.player);
-        if (playerDistance <= 6 && shooterHasLineOfSight(enemy, s.player)) {
+        const combatDistance = combatTarget ? shooterDistance(enemy, combatTarget) : Infinity;
+        if (combatDistance <= 6) {
           enemy.fireCooldown -= dt;
           if (enemy.fireCooldown <= 0) {
-            const defense = s.player.crouched ? .55 : s.player.jumpTimer > 0 ? .8 : 1;
-            s.player.hp -= difficultyDamage * defense;
-            s.hitFlash = .8;
+            const defense = combatTarget === s.player
+              ? s.player.crouched ? .55 : s.player.jumpTimer > 0 ? .8 : 1
+              : 1;
+            combatTarget.hp -= difficultyDamage * defense;
+            if (combatTarget === s.player) s.hitFlash = .8;
             enemy.fireCooldown = 1.5 + Math.random() * .6;
-            if (s.player.hp <= 0) finishShooterRound(false, "能量值耗尽");
+            if (combatTarget === s.player && s.player.hp <= 0) {
+              finishShooterRound(false, "能量值耗尽");
+            } else if (combatTarget !== s.player && combatTarget.hp <= 0) {
+              combatTarget.alive = false;
+              showToast(`${combatTarget.name} 需要掩护`, "event");
+              updateShooterScoreboard();
+            }
           }
         }
       });
     }
 
     function startGame() {
+      clearTouchControls();
       gameMode = "snake";
       document.body.classList.remove("shooter-active");
       document.body.classList.remove("shooter-setup");
@@ -2699,7 +3481,7 @@
       if (gameModeSelect.value === "shooter") {
         document.body.classList.add("shooter-setup");
         titleEl.textContent = "Tactical LIVE";
-        messageEl.textContent = "先选地图和乐器，再开始攻防；每回合结束都能重新选择。Space 跳跃，C 蹲伏。";
+        messageEl.textContent = "先选地图和乐器，再开始攻防；沿楼梯行走即可上下楼。Space 跳跃，C 蹲伏。";
         startBtn.textContent = shooterState && shooterState.roundComplete && gameMode === "shooter" ? "下一回合" : "开始对战";
       } else {
         document.body.classList.remove("shooter-setup");
@@ -2764,12 +3546,18 @@
         if (shooterKeys[key] || shooterKeys[event.key]) {
           event.preventDefault();
           moveShooterPlayer(shooterKeys[key] || shooterKeys[event.key]);
-        } else if (key === "e") {
+        } else if (key === "e" && !event.repeat) {
           event.preventDefault();
           interactShooter();
         } else if (key === "r") {
           event.preventDefault();
           reloadShooter();
+        } else if (key === "z") {
+          event.preventDefault();
+          if (shooterState && !shooterState.player.aiming) {
+            shooterState.player.aiming = true;
+            draw();
+          }
         } else if (event.code === "Space") {
           event.preventDefault();
           jumpShooter();
@@ -2792,35 +3580,65 @@
 
     document.addEventListener("keyup", event => {
       if (gameMode === "shooter" && event.key.toLowerCase() === "e") shooterInteractHeld = false;
+      if (gameMode === "shooter" && shooterState && event.key.toLowerCase() === "z") {
+        shooterState.player.aiming = false;
+        draw();
+      }
     });
 
     document.querySelectorAll("[data-dir]").forEach(button => {
       button.addEventListener("click", () => setDirection(button.dataset.dir));
     });
 
+    function runShooterAction(action) {
+      if (action === "fire") fireShooter();
+      else if (action === "jump") jumpShooter();
+      else if (action === "crouch") toggleCrouchShooter();
+      else moveShooterPlayer(action);
+    }
+
+    function stopShooterButtonRepeat(pointerId) {
+      const repeatTimer = shooterActionRepeats.get(pointerId);
+      if (repeatTimer) clearInterval(repeatTimer);
+      shooterActionRepeats.delete(pointerId);
+    }
+
     document.querySelectorAll("[data-shooter-action]").forEach(button => {
       const action = button.dataset.shooterAction;
-      if (action === "interact") {
-        button.addEventListener("pointerdown", event => {
-          event.preventDefault();
+      const isMovement = ["forward", "back", "strafe-left", "strafe-right", "turn-left", "turn-right"]
+        .includes(action);
+      button.addEventListener("pointerdown", event => {
+        event.preventDefault();
+        if (event.isTrusted && button.setPointerCapture) button.setPointerCapture(event.pointerId);
+        if (event.pointerType === "touch" && isMovement) {
+          mobileHeldActions.set(event.pointerId, action);
+          startMobileMovement();
+        } else {
+          if (action === "interact") interactShooter();
+          else runShooterAction(action);
+        }
+        if (action === "fire" || (isMovement && event.pointerType !== "touch")) {
+          const delay = action === "fire" ? 110 : 130;
+          shooterActionRepeats.set(event.pointerId,
+            setInterval(() => runShooterAction(action), delay));
+        }
+      });
+      const stopPointerAction = event => {
+        stopShooterButtonRepeat(event.pointerId);
+        mobileHeldActions.delete(event.pointerId);
+        startMobileMovement();
+        if (action === "interact") shooterInteractHeld = false;
+      };
+      button.addEventListener("pointerup", stopPointerAction);
+      button.addEventListener("pointercancel", stopPointerAction);
+      button.addEventListener("lostpointercapture", stopPointerAction);
+      button.addEventListener("click", event => {
+        if (event.detail !== 0) return;
+        if (action === "interact") {
           interactShooter();
-        });
-        button.addEventListener("pointerup", () => { shooterInteractHeld = false; });
-        button.addEventListener("pointercancel", () => { shooterInteractHeld = false; });
-        button.addEventListener("click", event => {
-          if (event.detail === 0) {
-            interactShooter();
-            setTimeout(() => { shooterInteractHeld = false; }, 2600);
-          }
-        });
-      } else {
-        button.addEventListener("click", () => {
-          if (action === "fire") fireShooter();
-          else if (action === "jump") jumpShooter();
-          else if (action === "crouch") toggleCrouchShooter();
-          else moveShooterPlayer(action);
-        });
-      }
+          setTimeout(() => { shooterInteractHeld = false; }, 2600);
+        } else runShooterAction(action);
+      });
     });
 
     gameModeSelect.addEventListener("change", updateModePreview);
@@ -2830,11 +3648,137 @@
     shooterPauseBtn.addEventListener("click", togglePause);
     canvas.addEventListener("mousemove", event => {
       if (gameMode !== "shooter" || !running || paused || !shooterState) return;
-      shooterState.player.angle = normalizeAngle(shooterState.player.angle + event.movementX * .003);
+      const sensitivity = shooterState.player.aiming ? .0022 : .003;
+      shooterState.player.angle = normalizeAngle(shooterState.player.angle + event.movementX * sensitivity);
+      shooterState.player.aimPitch = Math.max(-.28, Math.min(.28,
+        (shooterState.player.aimPitch || 0) - event.movementY * sensitivity));
       draw();
     });
+    function stopMobileTouch(pointerId) {
+      const control = mobileTouchControls.get(pointerId);
+      if (!control) return;
+      mobileTouchControls.delete(pointerId);
+      if (control.kind === "move" &&
+          ![...mobileTouchControls.values()].some(active => active.kind === "move")) {
+        mobileJoystick.classList.remove("active");
+        mobileJoystickKnob.style.transform = "translate(-50%, -50%)";
+      }
+      if (control.kind === "move") startMobileMovement();
+    }
+
+    function clearTouchControls() {
+      [...mobileTouchControls.keys()].forEach(stopMobileTouch);
+      mobileHeldActions.clear();
+      shooterActionRepeats.forEach(repeatTimer => clearInterval(repeatTimer));
+      shooterActionRepeats.clear();
+      if (mobileMovementFrame) cancelAnimationFrame(mobileMovementFrame);
+      mobileMovementFrame = 0;
+      mobileLastFrameTime = 0;
+      mobileMotion.forward = 0;
+      mobileMotion.strafe = 0;
+      mobileMotion.turn = 0;
+      shooterInteractHeld = false;
+    }
+
+    canvas.addEventListener("pointerdown", event => {
+      if (event.pointerType !== "touch") return;
+      if (gameMode === "snake") {
+        if (!running || paused) return;
+        event.preventDefault();
+        mobileTouchControls.set(event.pointerId, {
+          kind:"snake",
+          startX:event.clientX,
+          startY:event.clientY
+        });
+        if (event.isTrusted) canvas.setPointerCapture(event.pointerId);
+        return;
+      }
+      if (gameMode !== "shooter" || !running || paused || !shooterState) return;
+      event.preventDefault();
+      const bounds = canvas.getBoundingClientRect();
+      const kind = event.clientX - bounds.left < bounds.width * .45 ? "move" : "aim";
+      const control = {
+        kind,
+        startX:event.clientX,
+        startY:event.clientY,
+        lastX:event.clientX,
+        lastY:event.clientY,
+        inputX:0,
+        inputY:0,
+        moved:false
+      };
+      mobileTouchControls.set(event.pointerId, control);
+      if (event.isTrusted) canvas.setPointerCapture(event.pointerId);
+      if (kind === "move") {
+        mobileJoystick.style.left = `${event.clientX}px`;
+        mobileJoystick.style.top = `${event.clientY}px`;
+        mobileJoystick.classList.add("active");
+      }
+    });
+
+    canvas.addEventListener("pointermove", event => {
+      const control = mobileTouchControls.get(event.pointerId);
+      if (!control || control.kind === "snake" || !shooterState) return;
+      event.preventDefault();
+      const dx = event.clientX - control.startX;
+      const dy = event.clientY - control.startY;
+      if (control.kind === "move") {
+        const distance = Math.hypot(dx, dy);
+        const magnitude = Math.min(1, Math.max(0, (distance - 8) / 26));
+        control.inputX = distance ? dx / distance * magnitude : 0;
+        control.inputY = distance ? dy / distance * magnitude : 0;
+        const knobX = Math.max(-34, Math.min(34, dx));
+        const knobY = Math.max(-34, Math.min(34, dy));
+        mobileJoystickKnob.style.transform =
+          `translate(calc(-50% + ${knobX}px), calc(-50% + ${knobY}px))`;
+        control.moved = distance >= 18;
+        startMobileMovement();
+        return;
+      }
+
+      const moveX = event.clientX - control.lastX;
+      const moveY = event.clientY - control.lastY;
+      if (Math.hypot(dx, dy) >= 14) control.moved = true;
+      if (moveX || moveY) {
+        shooterState.player.angle = normalizeAngle(shooterState.player.angle + moveX * .006);
+        shooterState.player.aimPitch = Math.max(-.28, Math.min(.28,
+          (shooterState.player.aimPitch || 0) - moveY * .006));
+        draw();
+      }
+      control.lastX = event.clientX;
+      control.lastY = event.clientY;
+    });
+
+    const finishMobileTouch = event => {
+      const control = mobileTouchControls.get(event.pointerId);
+      if (control && control.kind === "snake" && gameMode === "snake" && running && !paused) {
+        const dx = event.clientX - control.startX;
+        const dy = event.clientY - control.startY;
+        if (Math.max(Math.abs(dx), Math.abs(dy)) >= 20) {
+          setDirection(Math.abs(dx) > Math.abs(dy)
+            ? dx > 0 ? "right" : "left"
+            : dy > 0 ? "down" : "up");
+        }
+      } else if (control && control.kind === "aim" && !control.moved) {
+        lastMobileTapAt = performance.now();
+        fireShooter();
+      }
+      stopMobileTouch(event.pointerId);
+    };
+    canvas.addEventListener("pointerup", finishMobileTouch);
+    canvas.addEventListener("pointercancel", event => stopMobileTouch(event.pointerId));
+    canvas.addEventListener("lostpointercapture", event => stopMobileTouch(event.pointerId));
+
+    window.addEventListener("blur", () => {
+      clearTouchControls();
+      if (shooterState && shooterState.player.aiming) {
+        shooterState.player.aiming = false;
+        draw();
+      }
+    });
     canvas.addEventListener("click", () => {
-      if (gameMode === "shooter" && running && !paused) fireShooter();
+      if (gameMode === "shooter" && running && !paused &&
+          performance.now() - lastMobileTapAt > 400) fireShooter();
     });
 
     musicFileInput.addEventListener("change", () => {
@@ -2901,33 +3845,10 @@
       if (musicObjectUrl) URL.revokeObjectURL(musicObjectUrl);
     });
 
-    let touchStart = null;
-    canvas.addEventListener("touchstart", event => {
-      const touch = event.changedTouches[0];
-      touchStart = {x: touch.clientX, y: touch.clientY};
-    }, {passive: true});
-    canvas.addEventListener("touchend", event => {
-      if (!touchStart) return;
-      const touch = event.changedTouches[0];
-      const dx = touch.clientX - touchStart.x;
-      const dy = touch.clientY - touchStart.y;
-      if (gameMode === "shooter") {
-        if (Math.max(Math.abs(dx), Math.abs(dy)) < 20) fireShooter();
-        else if (shooterState) {
-          shooterState.player.angle = normalizeAngle(shooterState.player.angle + dx * .006);
-          draw();
-        }
-        touchStart = null;
-        return;
-      }
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < 20) return;
-      setDirection(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up"));
-      touchStart = null;
-    }, {passive: true});
-
     function togglePause() {
       if (!running) return;
       paused = !paused;
+      if (paused) clearTouchControls();
       pauseBtn.textContent = paused ? "▶" : "Ⅱ";
       shooterPauseBtn.textContent = paused ? "▶" : "Ⅱ";
       if (paused) {
