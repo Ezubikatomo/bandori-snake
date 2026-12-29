@@ -924,34 +924,49 @@
         id:"backstage",
         name:"Live House 后台",
         layout:[
-          "111111111111","100000000001","101100100101","100000000001",
-          "101011010101","100000000001","100110110001","100000000001",
-          "101011010101","100000000001","101100100101","111111111111"
+          "111111111111","100000000001","100000000001","100000000001",
+          "100100000001","100000000001","100000010001","100000000001",
+          "100010000001","100000000001","100000000001","111111111111"
+        ],
+        decorations:[
+          {type:"speaker",x:5.5,y:4.5,color:"#ff86b3"},
+          {type:"speaker",x:5.5,y:6.5,color:"#9d8be0"},
+          {type:"poster",x:8.5,y:4.5,color:"#ffd66b"}
         ],
         sites:[{name:"A 点",x:9.5,y:1.5},{name:"B 点",x:9.5,y:9.5}],
-        theme:{skyTop:"#28263d",skyBottom:"#77708f",floorTop:"#66536f",floorBottom:"#242334",wall:[185,157,220],minimapWall:"#9985b8",minimapFloor:"#352d47"}
+        theme:{skyTop:"#e8dbff",skyBottom:"#fff0d6",floorTop:"#ffd5e4",floorBottom:"#fff0c5",wall:[250,220,239],wallAccent:"#fff8da",floorLine:"#fff9e6",minimapWall:"#f6a8ce",minimapFloor:"#fff0d7"}
       },
       {
         id:"academy",
         name:"校园中庭",
         layout:[
-          "111111111111","100000000001","100110010001","100000010001",
-          "101000000101","100011000001","100000001001","100010000001",
-          "100000001001","100010000001","100000000001","111111111111"
+          "111111111111","100000000001","100000000001","100100000001",
+          "100000010001","100000000001","100000000001","100010000001",
+          "100000000001","100000000001","100000000001","111111111111"
+        ],
+        decorations:[
+          {type:"tree",x:5.5,y:4.5,color:"#78cf91"},
+          {type:"bench",x:5.5,y:6.5,color:"#bf8565"},
+          {type:"planter",x:8.5,y:4.5,color:"#ff9abc"}
         ],
         sites:[{name:"A 点",x:9.5,y:1.5},{name:"B 点",x:9.5,y:9.5}],
-        theme:{skyTop:"#263b4b",skyBottom:"#8bc3cd",floorTop:"#668b88",floorBottom:"#283b4a",wall:[139,199,196],minimapWall:"#80aaa8",minimapFloor:"#344b55"}
+        theme:{skyTop:"#8cd9ff",skyBottom:"#e8fbff",floorTop:"#c6f3b4",floorBottom:"#fff0b0",wall:[186,235,206],wallAccent:"#f7fff0",floorLine:"#f8fff0",minimapWall:"#8bcf9b",minimapFloor:"#e9f8dc"}
       },
       {
         id:"starlight",
         name:"星光街区",
         layout:[
-          "111111111111","100000000001","100000010001","101100000001",
-          "100000010001","100100000001","100100110001","100000000001",
-          "101010000101","100000000001","100001000001","111111111111"
+          "111111111111","100000000001","100000000001","100010000001",
+          "100000000001","100000000001","100000010001","100000000001",
+          "100100000001","100000000001","100000000001","111111111111"
+        ],
+        decorations:[
+          {type:"lamp",x:5.5,y:4.5,color:"#ffd66b"},
+          {type:"planter",x:5.5,y:6.5,color:"#ff8fb7"},
+          {type:"poster",x:8.5,y:4.5,color:"#8ee6e0"}
         ],
         sites:[{name:"A 点",x:9.5,y:1.5},{name:"B 点",x:9.5,y:9.5}],
-        theme:{skyTop:"#473149",skyBottom:"#d58eab",floorTop:"#967182",floorBottom:"#30263c",wall:[223,157,188],minimapWall:"#b77a9d",minimapFloor:"#493248"}
+        theme:{skyTop:"#99ccff",skyBottom:"#fff0df",floorTop:"#ffc7dc",floorBottom:"#ffeab5",wall:[252,193,215],wallAccent:"#fff2f5",floorLine:"#fff7e9",minimapWall:"#f49abc",minimapFloor:"#ffe5df"}
       }
     ];
     let shooterCurrentMap = shooterMaps[0];
@@ -1400,7 +1415,7 @@
       const crouchOffset = shooterState.player.crouched ? -18 : 0;
       const horizon = height * .48 + jumpHeight + crouchOffset;
       const fieldOfView = Math.PI / 3;
-      const rayWidth = 4;
+      const rayWidth = 3;
       const wallDepths = [];
       const theme = shooterCurrentMap.theme;
       const sky = ctx.createLinearGradient(0, 0, 0, horizon);
@@ -1408,11 +1423,35 @@
       sky.addColorStop(1, theme.skyBottom);
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, width, horizon);
+      const sunlight = ctx.createRadialGradient(width * .78, horizon * .3, 1, width * .78, horizon * .3, horizon * .75);
+      sunlight.addColorStop(0, "rgba(255,255,245,.62)");
+      sunlight.addColorStop(1, "rgba(255,255,245,0)");
+      ctx.fillStyle = sunlight;
+      ctx.fillRect(0, 0, width, horizon);
       const floor = ctx.createLinearGradient(0, horizon, 0, height);
       floor.addColorStop(0, theme.floorTop);
       floor.addColorStop(1, theme.floorBottom);
       ctx.fillStyle = floor;
       ctx.fillRect(0, horizon, width, height - horizon);
+      ctx.save();
+      ctx.strokeStyle = theme.floorLine;
+      ctx.globalAlpha = .25;
+      ctx.lineWidth = 2;
+      for (let line = 1; line <= 8; line++) {
+        const progress = line / 8;
+        const y = horizon + (height - horizon) * progress * progress;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+        ctx.stroke();
+      }
+      for (let line = 0; line <= 8; line++) {
+        ctx.beginPath();
+        ctx.moveTo(width / 2, horizon);
+        ctx.lineTo(width * line / 8, height);
+        ctx.stroke();
+      }
+      ctx.restore();
 
       for (let x = 0; x < width; x += rayWidth) {
         const rayAngle = shooterState.player.angle + (x / width - .5) * fieldOfView;
@@ -1427,15 +1466,31 @@
         wallDepths[Math.floor(x / rayWidth)] = correctedDistance;
         const wallHeight = Math.min(height, height * .8 / correctedDistance);
         const top = horizon - wallHeight / 2;
-        const shade = Math.max(35, 185 - correctedDistance * 13);
-        ctx.fillStyle = `rgb(${Math.round(theme.wall[0] * shade / 185)},${Math.round(theme.wall[1] * shade / 185)},${Math.round(theme.wall[2] * shade / 185)})`;
+        const shade = Math.max(168, 255 - correctedDistance * 5.2);
+        const hitX = shooterState.player.x + rayX * distance;
+        const hitY = shooterState.player.y + rayY * distance;
+        const sideShade = Math.abs(rayX) > Math.abs(rayY) ? .91 : 1;
+        const wallColor = theme.wall.map(channel => Math.round(channel * shade / 255 * sideShade));
+        const highlight = wallColor.map(channel => Math.min(255, channel + 22));
+        const shadow = wallColor.map(channel => Math.round(channel * .76));
+        const wallGradient = ctx.createLinearGradient(0, top, 0, top + wallHeight);
+        wallGradient.addColorStop(0, `rgb(${highlight.join(",")})`);
+        wallGradient.addColorStop(.48, `rgb(${wallColor.join(",")})`);
+        wallGradient.addColorStop(1, `rgb(${shadow.join(",")})`);
+        ctx.fillStyle = wallGradient;
         ctx.fillRect(x, top, rayWidth + 1, wallHeight);
-        if (Math.floor(distance * 3) % 2 === 0) {
-          ctx.fillStyle = "rgba(255,255,255,.07)";
-          ctx.fillRect(x, top, 1, wallHeight);
+        const wallU = Math.abs(rayX) > Math.abs(rayY) ? hitY : hitX;
+        const wallSeam = Math.min(wallU % 1, 1 - wallU % 1);
+        if (wallSeam < .035) {
+          ctx.save();
+          ctx.globalAlpha = .28;
+          ctx.fillStyle = theme.wallAccent;
+          ctx.fillRect(x, top, rayWidth, wallHeight);
+          ctx.restore();
         }
       }
 
+      drawShooterDecorations(wallDepths, fieldOfView, horizon, rayWidth);
       const visibleEnemies = shooterState.enemies
         .filter(enemy => enemy.alive)
         .map(enemy => {
@@ -1463,9 +1518,9 @@
         ctx.fillRect(screenX - barWidth / 2, top - 13, barWidth * Math.max(0, item.enemy.hp) / 100, 7);
       });
 
-      drawShooterMarker(shooterState.site, shooterState.site.name, "#ffd66b", wallDepths, fieldOfView, horizon);
+      drawShooterMarker(shooterState.site, shooterState.site.name, "#ffd66b", wallDepths, fieldOfView, horizon, rayWidth);
       if (shooterState.bomb.planted) {
-        drawShooterMarker(shooterState.bomb, "节拍装置", "#ff70a6", wallDepths, fieldOfView, horizon);
+        drawShooterMarker(shooterState.bomb, "节拍装置", "#ff70a6", wallDepths, fieldOfView, horizon, rayWidth);
       }
       drawShooterMiniMap();
 
@@ -1716,14 +1771,14 @@
       ctx.restore();
     }
 
-    function drawShooterMarker(marker, label, color, wallDepths, fieldOfView, horizon) {
+    function drawShooterMarker(marker, label, color, wallDepths, fieldOfView, horizon, rayWidth) {
       const dx = marker.x - shooterState.player.x;
       const dy = marker.y - shooterState.player.y;
       const angle = normalizeAngle(Math.atan2(dy, dx) - shooterState.player.angle);
       const distance = Math.hypot(dx, dy);
       if (Math.abs(angle) > fieldOfView * .48 || !shooterHasLineOfSight(shooterState.player, marker)) return;
       const x = canvas.width / 2 + Math.tan(angle) / Math.tan(fieldOfView / 2) * canvas.width / 2;
-      const depth = wallDepths[Math.max(0, Math.min(wallDepths.length - 1, Math.floor(x / 4)))];
+      const depth = wallDepths[Math.max(0, Math.min(wallDepths.length - 1, Math.floor(x / rayWidth)))];
       if (distance > depth) return;
       const y = horizon + Math.min(170, 95 / distance);
       ctx.fillStyle = color;
@@ -1732,12 +1787,166 @@
       ctx.fillText(label, x, y);
     }
 
+    function drawShooterDecorations(wallDepths, fieldOfView, horizon, rayWidth) {
+      const visible = (shooterCurrentMap.decorations || [])
+        .map(prop => {
+          const dx = prop.x - shooterState.player.x;
+          const dy = prop.y - shooterState.player.y;
+          const distance = Math.hypot(dx, dy);
+          const angle = normalizeAngle(Math.atan2(dy, dx) - shooterState.player.angle);
+          return {prop, distance, angle};
+        })
+        .filter(item => Math.abs(item.angle) < fieldOfView * .49 && item.distance > .1)
+        .sort((a, b) => b.distance - a.distance);
+
+      visible.forEach(item => {
+        const x = canvas.width / 2 +
+          Math.tan(item.angle) / Math.tan(fieldOfView / 2) * canvas.width / 2;
+        const depth = wallDepths[Math.max(0, Math.min(wallDepths.length - 1, Math.floor(x / rayWidth)))];
+        if (item.distance > depth + .12) return;
+        const height = Math.min(175, canvas.height * .6 / item.distance);
+        const width = height * .64;
+        const groundY = horizon + height * .46;
+        const color = item.prop.color;
+
+        ctx.save();
+        ctx.fillStyle = "rgba(69,83,84,.2)";
+        ctx.beginPath();
+        ctx.ellipse(x, groundY + 3, width * .42, height * .045, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (item.prop.type === "speaker") {
+          const cabinet = ctx.createLinearGradient(x - width / 2, 0, x + width / 2, 0);
+          cabinet.addColorStop(0, "#433d58");
+          cabinet.addColorStop(.5, color);
+          cabinet.addColorStop(1, "#665a79");
+          ctx.fillStyle = cabinet;
+          ctx.beginPath();
+          ctx.roundRect(x - width * .3, groundY - height * .82, width * .6, height * .82, width * .08);
+          ctx.fill();
+          ctx.strokeStyle = "#fff4d1";
+          ctx.lineWidth = Math.max(1, height * .025);
+          ctx.stroke();
+          [ .34, .64 ].forEach(level => {
+            const radius = height * (level === .34 ? .12 : .17);
+            ctx.fillStyle = "#352e47";
+            ctx.beginPath();
+            ctx.arc(x, groundY - height * level, radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = Math.max(1, height * .018);
+            ctx.stroke();
+            ctx.fillStyle = "rgba(255,255,255,.55)";
+            ctx.beginPath();
+            ctx.arc(x - radius * .2, groundY - height * level - radius * .2, radius * .16, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        } else if (item.prop.type === "tree") {
+          ctx.fillStyle = "#9c6e4b";
+          ctx.fillRect(x - width * .06, groundY - height * .53, width * .12, height * .52);
+          const leaves = ctx.createRadialGradient(x - width * .1, groundY - height * .78, 1, x, groundY - height * .68, width * .42);
+          leaves.addColorStop(0, "#d5f7a8");
+          leaves.addColorStop(.62, color);
+          leaves.addColorStop(1, "#4da878");
+          ctx.fillStyle = leaves;
+          [[-.2,-.68],[.18,-.71],[0,-.87]].forEach(([dx,dy]) => {
+            ctx.beginPath();
+            ctx.arc(x + width * dx, groundY + height * dy, width * .27, 0, Math.PI * 2);
+            ctx.fill();
+          });
+          ctx.fillStyle = "#fff3c9";
+          [[-.2,-.72],[.18,-.75],[0,-.9]].forEach(([dx,dy]) => {
+            ctx.beginPath();
+            ctx.arc(x + width * dx, groundY + height * dy, width * .045, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        } else if (item.prop.type === "bench") {
+          ctx.fillStyle = "#805944";
+          ctx.fillRect(x - width * .34, groundY - height * .55, width * .68, height * .16);
+          ctx.fillStyle = color;
+          ctx.fillRect(x - width * .38, groundY - height * .43, width * .76, height * .12);
+          ctx.fillRect(x - width * .4, groundY - height * .31, width * .8, height * .12);
+          ctx.fillStyle = "#6e625d";
+          ctx.fillRect(x - width * .3, groundY - height * .19, width * .08, height * .19);
+          ctx.fillRect(x + width * .22, groundY - height * .19, width * .08, height * .19);
+          ctx.strokeStyle = "rgba(255,255,255,.7)";
+          ctx.lineWidth = Math.max(1, height * .018);
+          ctx.strokeRect(x - width * .4, groundY - height * .43, width * .8, height * .24);
+        } else if (item.prop.type === "lamp") {
+          ctx.fillStyle = "#7b7180";
+          ctx.fillRect(x - width * .035, groundY - height * .83, width * .07, height * .83);
+          ctx.fillStyle = "#665978";
+          ctx.beginPath();
+          ctx.roundRect(x - width * .24, groundY - height * .9, width * .48, height * .12, height * .04);
+          ctx.fill();
+          const glow = ctx.createRadialGradient(x, groundY - height * .84, 1, x, groundY - height * .84, width * .4);
+          glow.addColorStop(0, "rgba(255,255,220,.9)");
+          glow.addColorStop(1, "rgba(255,255,220,0)");
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(x, groundY - height * .84, width * .4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.arc(x, groundY - height * .84, width * .1, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (item.prop.type === "planter") {
+          ctx.fillStyle = "#bd866c";
+          ctx.beginPath();
+          ctx.moveTo(x - width * .34, groundY - height * .28);
+          ctx.lineTo(x + width * .34, groundY - height * .28);
+          ctx.lineTo(x + width * .25, groundY);
+          ctx.lineTo(x - width * .25, groundY);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = "#544b50";
+          ctx.beginPath();
+          ctx.ellipse(x, groundY - height * .28, width * .34, height * .055, 0, 0, Math.PI * 2);
+          ctx.fill();
+          for (let bloom = -1; bloom <= 1; bloom++) {
+            const flowerX = x + bloom * width * .18;
+            const flowerY = groundY - height * (.42 + (1 - Math.abs(bloom)) * .08);
+            ctx.strokeStyle = "#68a879";
+            ctx.lineWidth = Math.max(1, height * .018);
+            ctx.beginPath();
+            ctx.moveTo(flowerX, groundY - height * .28);
+            ctx.lineTo(flowerX, flowerY);
+            ctx.stroke();
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(flowerX, flowerY, width * .08, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else {
+          ctx.fillStyle = "#806c9a";
+          ctx.beginPath();
+          ctx.roundRect(x - width * .38, groundY - height * .76, width * .76, height * .68, width * .06);
+          ctx.fill();
+          ctx.strokeStyle = "#fff4d1";
+          ctx.lineWidth = Math.max(1, height * .025);
+          ctx.stroke();
+          ctx.fillStyle = color;
+          ctx.font = `900 ${Math.max(9, height * .13)}px Microsoft YaHei`;
+          ctx.textAlign = "center";
+          ctx.fillText("LIVE", x, groundY - height * .4);
+          ctx.fillStyle = "#fff4d1";
+          ctx.beginPath();
+          ctx.arc(x, groundY - height * .62, width * .07, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      });
+    }
+
     function drawShooterMiniMap() {
       const tile = 9;
       const left = 16, top = 16;
       const theme = shooterCurrentMap.theme;
-      ctx.fillStyle = "rgba(20,18,32,.78)";
+      ctx.fillStyle = "rgba(255,255,255,.84)";
       ctx.fillRect(left - 5, top - 5, shooterMap[0].length * tile + 10, shooterMap.length * tile + 10);
+      ctx.strokeStyle = theme.wallAccent;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(left - 5, top - 5, shooterMap[0].length * tile + 10, shooterMap.length * tile + 10);
       shooterMap.forEach((row, y) => [...row].forEach((value, x) => {
         ctx.fillStyle = value === "1" ? theme.minimapWall : theme.minimapFloor;
         ctx.fillRect(left + x * tile, top + y * tile, tile - 1, tile - 1);
@@ -2130,9 +2339,6 @@
 
     function startShooterMatch() {
       currentDifficulty = difficultySelect.value;
-      shooterCurrentMap = shooterMaps.find(map => map.id === mapSelect.value) || shooterMaps[0];
-      shooterMap = shooterCurrentMap.layout;
-      shooterSites = shooterCurrentMap.sites;
       gameMode = "shooter";
       document.body.classList.remove("shooter-setup");
       document.body.classList.add("shooter-active");
@@ -2159,8 +2365,8 @@
         round, wins, role, site,
         instrument:selectedShooterInstrument,
         player:{
-          x:role === "attack" ? 1.5 : 10.5,
-          y:role === "attack" ? 1.5 : 10.5,
+          x:role === "attack" ? 2.5 : 9.5,
+          y:5.5,
           angle:role === "attack" ? 0 : Math.PI,
           hp:100,
           jumpTimer:0,
