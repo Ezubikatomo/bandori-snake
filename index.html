@@ -489,6 +489,11 @@
       background: #ff70a6;
       box-shadow: 0 4px 0 #c94f80;
     }
+    .mobile-only-action { display: none; }
+    .shooter-actions button[data-shooter-action="aim"][aria-pressed="true"] {
+      background: #67b9d8;
+      box-shadow: 0 4px 0 #4387a0;
+    }
     .shooter-hint {
       display: none;
       margin: 8px 0 0;
@@ -718,6 +723,7 @@
       .challenge-card strong { font-size: 12px; }
     }
     @media (pointer: coarse) {
+      .mobile-only-action { display: block; }
       .controls { gap: 8px; }
       .controls button {
         min-width: 58px;
@@ -760,6 +766,128 @@
       .challenge-board { grid-template-columns: 1fr; }
       .shooter-move-pad { grid-template-columns: repeat(3, 50px); }
       .shooter-controls button { min-width: 50px; min-height: 52px; }
+    }
+    @media (orientation: landscape) and (min-width: 700px) {
+      body.shooter-active .game-shell canvas { aspect-ratio: 16 / 9; }
+    }
+    @media (orientation: landscape) and (max-height: 640px) and (pointer: coarse) {
+      body {
+        min-height: 100svh;
+        place-items: stretch center;
+      }
+      .stage {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(160px, 24vw);
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        gap: 6px;
+        width: 100vw;
+        max-width: none;
+        height: 100svh;
+        min-height: 0;
+        padding: max(4px, env(safe-area-inset-top))
+          max(8px, env(safe-area-inset-right))
+          max(4px, env(safe-area-inset-bottom))
+          max(8px, env(safe-area-inset-left));
+      }
+      .banner {
+        grid-column: 1 / -1;
+        margin: 0;
+        flex-direction: row;
+        align-items: center;
+        gap: 6px;
+      }
+      .banner h1 { font-size: clamp(20px, 4vw, 34px); }
+      .team-summary { flex-direction: row; align-items: center; gap: 4px; }
+      .popipa { gap: 3px; padding: 4px 6px; border-width: 2px; }
+      .popipa-kasumi,
+      .popipa-tae,
+      .popipa-rimi,
+      .popipa-saaya,
+      .popipa-arisa { width: 28px; height: 28px; }
+      .stats { gap: 4px; }
+      .stat { min-width: 52px; padding: 3px 4px; }
+      .stat small { font-size: 8px; letter-spacing: 1px; }
+      .stat strong { font-size: 15px; }
+      .challenge-board,
+      .rival-scores,
+      .music-link,
+      .music-player { display: none !important; }
+      .game-shell {
+        grid-column: 1;
+        grid-row: 2;
+        display: grid;
+        place-items: center;
+        width: 100%;
+        height: 100%;
+        min-width: 0;
+        min-height: 0;
+        padding: 6px;
+        border-width: 4px;
+        border-radius: 18px;
+      }
+      .game-shell canvas {
+        width: auto;
+        height: auto;
+        max-width: 100%;
+        max-height: 100%;
+        border-radius: 12px;
+        aspect-ratio: 1;
+      }
+      .controls {
+        grid-column: 2;
+        grid-row: 2;
+        display: grid;
+        grid-template-areas: ". up ." "left down right" ". pause .";
+        grid-template-columns: repeat(3, minmax(42px, 56px));
+        grid-template-rows: repeat(3, minmax(42px, 56px));
+        justify-self: center;
+        align-self: center;
+        gap: 4px;
+        margin: 0;
+      }
+      .controls [data-dir="left"] { grid-area: left; }
+      .controls [data-dir="up"] { grid-area: up; }
+      .controls [data-dir="down"] { grid-area: down; }
+      .controls [data-dir="right"] { grid-area: right; }
+      .controls #pause { grid-area: pause; }
+      .controls button { width: 100%; min-width: 0; height: 100%; }
+      body.shooter-active .game-shell canvas {
+        width: 100%;
+        height: 100%;
+        aspect-ratio: 16 / 9;
+      }
+      body.shooter-active .shooter-controls {
+        grid-column: 2;
+        grid-row: 2;
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: center;
+        gap: 8px;
+        width: 100%;
+        max-height: 100%;
+        overflow: auto;
+      }
+      .shooter-move-pad { width: 100%; grid-template-columns: repeat(3, minmax(42px, 1fr)); gap: 4px; }
+      body.shooter-active .shooter-controls button {
+        min-width: 0;
+        min-height: 44px;
+        padding: 4px;
+        font-size: 12px;
+      }
+      .shooter-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; gap: 5px; }
+      .shooter-actions button { min-height: 48px; padding: 4px; font-size: 11px; }
+      .shooter-actions [data-shooter-action="interact"] { grid-column: span 2; }
+      body.shooter-active .shooter-hint { display: none; }
+      body.shooter-active .mobile-shooter-hint {
+        grid-column: 2;
+        grid-row: 3;
+        display: block;
+        align-self: start;
+        margin: 0;
+        font-size: 10px;
+        line-height: 1.35;
+      }
     }
     @media (prefers-reduced-motion: reduce) {
       canvas { animation: none; }
@@ -826,9 +954,9 @@
           <div class="setup-settings map-settings">
             <label for="mapSelect">竞技地图</label>
             <select id="mapSelect">
-              <option value="backstage">Live House 后台</option>
-              <option value="academy">校园中庭</option>
-              <option value="starlight">星光街区</option>
+              <option value="backstage">Live House 后台 · 三线舞台</option>
+              <option value="academy">校园中庭 · 交叉路线</option>
+              <option value="starlight">星光街区 · 中路控制</option>
             </select>
           </div>
           <div class="setup-settings instrument-settings" aria-label="选乐器">
@@ -876,6 +1004,9 @@
       </div>
       <div class="shooter-actions">
         <button data-shooter-action="fire">弹奏音符</button>
+        <button data-shooter-action="sound" aria-pressed="true">🔊 音效开</button>
+        <button data-shooter-action="aim" aria-pressed="false">瞄准</button>
+        <button data-shooter-action="reload">换弹</button>
         <button data-shooter-action="interact">按住安放 / 拆除</button>
         <button data-shooter-action="jump">跳跃</button>
         <button data-shooter-action="crouch">蹲下</button>
@@ -923,13 +1054,18 @@
     const musicVolume = document.getElementById("musicVolume");
     const musicStatus = document.getElementById("musicStatus");
     const eatSoundToggle = document.getElementById("eatSoundToggle");
+    const shooterSoundButton = document.querySelector('[data-shooter-action="sound"]');
     const backgroundMusic = new Audio();
     backgroundMusic.loop = true;
     backgroundMusic.volume = Number(musicVolume.value);
     const eatSound = new Audio("lion-roar.mp3");
     eatSound.preload = "auto";
     eatSound.volume = .65;
+    const shooterShotSound = new Audio("shooting.mp3");
+    shooterShotSound.preload = "auto";
+    shooterShotSound.volume = .5;
     let eatSoundEnabled = true;
+    let shooterShotSoundEnabled = true;
     let musicObjectUrl = null;
     const overlay = document.getElementById("overlay");
     const titleEl = document.getElementById("title");
@@ -938,6 +1074,7 @@
     const pauseBtn = document.getElementById("pause");
     const shooterPauseBtn = document.getElementById("shooterPause");
     const shooterCrouchButton = document.querySelector('[data-shooter-action="crouch"]');
+    const shooterAimButton = document.querySelector('[data-shooter-action="aim"]');
     const mobileJoystick = document.getElementById("mobileJoystick");
     const mobileJoystickKnob = document.getElementById("mobileJoystickKnob");
     const rivalScoresEl = document.getElementById("rivalScores");
@@ -969,7 +1106,7 @@
     const chibiSpriteCache = new WeakMap();
 
     const size = 24;
-    const cell = canvas.width / size;
+    let cell = canvas.width / size;
     const rivalTeams = [
       {name:"Pastel＊Palettes", mark:"P", color:"#e989b4", x:3, y:3, dx:1, image:rivalPortraits[0], precision:.72, pace:0},
       {name:"Roselia", mark:"R", color:"#6871c8", x:20, y:3, dx:-1, image:rivalPortraits[1], precision:.96, pace:-1},
@@ -1081,19 +1218,19 @@
         stairs:shooterStairLinks,
         layout:[
           "111111111111","100000000001","100000000001","100000000001",
-          "100100000001","100000000001","100000010001","100000000001",
-          "100010000001","100000000001","100000000001","111111111111"
+          "100110000001","100000000001","100001100001","100000110001",
+          "100110000001","100110011001","100000000001","111111111111"
         ],
         decorations:[
           {type:"speaker",x:5.5,y:4.5,color:"#ff86b3"},
-          {type:"speaker",x:5.5,y:6.5,color:"#9d8be0"},
+          {type:"speaker",x:5.5,y:5.5,color:"#9d8be0"},
           {type:"poster",x:8.5,y:4.5,color:"#ffd66b"},
           {type:"mezzanine",x:4.5,y:5.5,color:"#9e83b3",level:0},
           {type:"stairs",x:6.5,y:5.5,color:"#b28bca",level:0},
           {type:"stairs",x:6.5,y:5.5,color:"#b28bca",level:1},
           {type:"railing",x:4.5,y:5.5,color:"#a98bad",level:1}
         ],
-        pillars:[{x:3,y:4},{x:7,y:6},{x:4,y:8}],
+        pillars:[{x:3,y:5},{x:7,y:6},{x:8,y:8}],
         sites:[{name:"A 点",x:9.5,y:1.5},{name:"B 点",x:9.5,y:9.5},{name:"二层点",x:9.5,y:5.5,level:1}],
         theme:{skyTop:"#e8dbff",skyBottom:"#fff0d6",floorTop:"#ffd5e4",floorBottom:"#fff0c5",floorMaterial:"wood",floorTiles:[[224,171,125],[205,147,104]],floorGrout:[137,92,65],wall:[250,220,239],wallAccent:"#fff8da",wallStyle:"acoustic",wallFeature:"#ac91b8",wallFrame:"#fff1bd",pillar:[237,226,249],pillarTrim:"#fff1bd",minimapWall:"#f6a8ce",minimapFloor:"#fff0d7"}
       },
@@ -1106,12 +1243,12 @@
         stairs:shooterStairLinks,
         layout:[
           "111111111111","100000000001","100000000001","100100000001",
-          "100000010001","100000000001","100000000001","100010000001",
-          "100000000001","100000000001","100000000001","111111111111"
+          "100011001001","100000000001","100001100001","100011000001",
+          "100000000001","100011001001","100000000001","111111111111"
         ],
         decorations:[
-          {type:"tree",x:5.5,y:4.5,color:"#78cf91"},
-          {type:"bench",x:5.5,y:6.5,color:"#bf8565"},
+          {type:"tree",x:5.5,y:3.5,color:"#78cf91"},
+          {type:"bench",x:5.5,y:5.5,color:"#bf8565"},
           {type:"planter",x:8.5,y:4.5,color:"#ff9abc"},
           {type:"mezzanine",x:4.5,y:5.5,color:"#93ad98",level:0},
           {type:"stairs",x:6.5,y:5.5,color:"#a6bfaa",level:0},
@@ -1131,19 +1268,19 @@
         stairs:shooterStairLinks,
         layout:[
           "111111111111","100000000001","100000000001","100010000001",
-          "100000000001","100000000001","100000010001","100000000001",
-          "100100000001","100000000001","100000000001","111111111111"
+          "100101010001","100101010001","100000000001","100000000001",
+          "100101010001","100101010001","100000000001","111111111111"
         ],
         decorations:[
           {type:"lamp",x:5.5,y:4.5,color:"#ffd66b"},
-          {type:"planter",x:5.5,y:6.5,color:"#ff8fb7"},
+          {type:"planter",x:5.5,y:5.5,color:"#ff8fb7"},
           {type:"poster",x:8.5,y:4.5,color:"#8ee6e0"},
           {type:"mezzanine",x:4.5,y:5.5,color:"#9b7e91",level:0},
           {type:"stairs",x:6.5,y:5.5,color:"#b48fa3",level:0},
           {type:"stairs",x:6.5,y:5.5,color:"#b48fa3",level:1},
           {type:"railing",x:4.5,y:5.5,color:"#a98599",level:1}
         ],
-        pillars:[{x:4,y:3},{x:7,y:6},{x:3,y:8}],
+        pillars:[{x:4,y:3},{x:8,y:6},{x:3,y:8}],
         sites:[{name:"A 点",x:9.5,y:1.5},{name:"B 点",x:9.5,y:9.5},{name:"二层点",x:9.5,y:5.5,level:1}],
         theme:{skyTop:"#99ccff",skyBottom:"#fff0df",floorTop:"#ffc7dc",floorBottom:"#ffeab5",floorMaterial:"paver",floorTiles:[[246,211,224],[230,185,208]],floorGrout:[179,139,163],wall:[252,193,215],wallAccent:"#fff2f5",wallStyle:"storefront",wallFeature:"#7fd8df",wallFrame:"#fff1bd",pillar:[246,224,235],pillarTrim:"#fff1bd",minimapWall:"#f49abc",minimapFloor:"#ffe5df"}
       }
@@ -1353,6 +1490,15 @@
       eatSound.currentTime = 0;
       eatSound.play().catch(() => {
         effectStatusEl.textContent = "狮吼音效播放失败";
+      });
+    }
+
+    function playShooterShotSound() {
+      if (!shooterShotSoundEnabled) return;
+      shooterShotSound.pause();
+      shooterShotSound.currentTime = 0;
+      shooterShotSound.play().catch(() => {
+        musicStatus.textContent = "射击音效播放失败";
       });
     }
 
@@ -2902,11 +3048,26 @@
       if (particles.length) requestAnimationFrame(animateParticles);
     }
 
+    function resizeGameCanvas() {
+      const landscapeShooter = gameMode === "shooter" &&
+        window.matchMedia("(orientation: landscape)").matches;
+      const width = landscapeShooter ? 960 : 720;
+      const height = landscapeShooter ? 540 : 720;
+      if (canvas.width === width && canvas.height === height) return;
+      canvas.width = width;
+      canvas.height = height;
+      cell = width / size;
+      draw();
+    }
+
+    window.addEventListener("resize", resizeGameCanvas);
+
     function startShooterMatch() {
       currentDifficulty = difficultySelect.value;
       gameMode = "shooter";
       document.body.classList.remove("shooter-setup");
       document.body.classList.add("shooter-active");
+      resizeGameCanvas();
       canvas.setAttribute("aria-label", "第一人称攻防竞技场");
       canvas.dataset.difficulty = currentDifficulty;
       shooterState = null;
@@ -2915,6 +3076,8 @@
 
     function startShooterRound(newMatch) {
       clearTouchControls();
+      shooterAimButton.setAttribute("aria-pressed", "false");
+      shooterAimButton.textContent = "瞄准";
       const round = newMatch || !shooterState ? 1 : shooterState.round + 1;
       const wins = newMatch || !shooterState
         ? Number(localStorage.getItem("popipaShooterWins")) || 0
@@ -3182,6 +3345,19 @@
       draw();
     }
 
+    function setShooterAiming(aiming) {
+      if (!shooterState) return;
+      shooterState.player.aiming = aiming;
+      shooterAimButton.setAttribute("aria-pressed", String(aiming));
+      shooterAimButton.textContent = aiming ? "取消瞄准" : "瞄准";
+    }
+
+    function toggleAimShooter() {
+      if (!running || paused || !shooterState) return;
+      setShooterAiming(!shooterState.player.aiming);
+      draw();
+    }
+
     function toggleCrouchShooter() {
       if (!running || paused || !shooterState || shooterState.player.jumpTimer > 0) return;
       shooterState.player.crouched = !shooterState.player.crouched;
@@ -3206,6 +3382,7 @@
       shooterState.ammo -= 1;
       shooterState.shotCooldown = shooterState.instrument.cooldown;
       shooterState.muzzleFlash = .12;
+      playShooterShotSound();
       const player = shooterState.player;
       const aimHorizon = getShooterHorizon(canvas.height);
       const playerTerrain = getShooterTerrainHeight(player.x, player.y, player.level);
@@ -3465,6 +3642,7 @@
       gameMode = "snake";
       document.body.classList.remove("shooter-active");
       document.body.classList.remove("shooter-setup");
+      resizeGameCanvas();
       canvas.setAttribute("aria-label", "贪吃蛇游戏");
       currentDifficulty = difficultySelect.value;
       canvas.dataset.difficulty = currentDifficulty;
@@ -3555,7 +3733,7 @@
         } else if (key === "z") {
           event.preventDefault();
           if (shooterState && !shooterState.player.aiming) {
-            shooterState.player.aiming = true;
+            setShooterAiming(true);
             draw();
           }
         } else if (event.code === "Space") {
@@ -3581,7 +3759,7 @@
     document.addEventListener("keyup", event => {
       if (gameMode === "shooter" && event.key.toLowerCase() === "e") shooterInteractHeld = false;
       if (gameMode === "shooter" && shooterState && event.key.toLowerCase() === "z") {
-        shooterState.player.aiming = false;
+        setShooterAiming(false);
         draw();
       }
     });
@@ -3592,8 +3770,11 @@
 
     function runShooterAction(action) {
       if (action === "fire") fireShooter();
+      else if (action === "sound") toggleShooterSound();
       else if (action === "jump") jumpShooter();
       else if (action === "crouch") toggleCrouchShooter();
+      else if (action === "aim") toggleAimShooter();
+      else if (action === "reload") reloadShooter();
       else moveShooterPlayer(action);
     }
 
@@ -3605,17 +3786,18 @@
 
     document.querySelectorAll("[data-shooter-action]").forEach(button => {
       const action = button.dataset.shooterAction;
+      const clickAction = ["aim", "reload", "sound"].includes(action);
       const isMovement = ["forward", "back", "strafe-left", "strafe-right", "turn-left", "turn-right"]
         .includes(action);
       button.addEventListener("pointerdown", event => {
-        event.preventDefault();
-        if (event.isTrusted && button.setPointerCapture) button.setPointerCapture(event.pointerId);
+        if (!clickAction) event.preventDefault();
+        if (!clickAction && event.isTrusted && button.setPointerCapture) button.setPointerCapture(event.pointerId);
         if (event.pointerType === "touch" && isMovement) {
           mobileHeldActions.set(event.pointerId, action);
           startMobileMovement();
         } else {
           if (action === "interact") interactShooter();
-          else runShooterAction(action);
+          else if (!clickAction) runShooterAction(action);
         }
         if (action === "fire" || (isMovement && event.pointerType !== "touch")) {
           const delay = action === "fire" ? 110 : 130;
@@ -3633,7 +3815,7 @@
       button.addEventListener("pointercancel", stopPointerAction);
       button.addEventListener("lostpointercapture", stopPointerAction);
       button.addEventListener("click", event => {
-        if (event.detail !== 0) return;
+        if (event.detail !== 0 && !clickAction) return;
         if (action === "interact") {
           interactShooter();
           setTimeout(() => { shooterInteractHeld = false; }, 2600);
@@ -3772,7 +3954,7 @@
     window.addEventListener("blur", () => {
       clearTouchControls();
       if (shooterState && shooterState.player.aiming) {
-        shooterState.player.aiming = false;
+        setShooterAiming(false);
         draw();
       }
     });
@@ -3839,6 +4021,20 @@
     eatSound.addEventListener("error", () => {
       effectStatusEl.textContent = "狮吼音效文件无法读取";
     });
+
+    shooterShotSound.addEventListener("error", () => {
+      musicStatus.textContent = "射击音效文件无法读取";
+    });
+
+    function toggleShooterSound() {
+      shooterShotSoundEnabled = !shooterShotSoundEnabled;
+      shooterSoundButton.textContent = shooterShotSoundEnabled ? "🔊 音效开" : "🔇 音效关";
+      shooterSoundButton.setAttribute("aria-pressed", String(shooterShotSoundEnabled));
+      if (!shooterShotSoundEnabled) {
+        shooterShotSound.pause();
+        shooterShotSound.currentTime = 0;
+      }
+    }
 
     window.addEventListener("beforeunload", () => {
       backgroundMusic.pause();
