@@ -464,6 +464,48 @@
       font-size: 22px;
     }
     .controls .pause { background: rgba(255,214,107,.95); box-shadow: 0 5px 0 #ca9e3d; }
+    .shooter-controls { display: none; }
+    .shooter-move-pad {
+      display: grid;
+      grid-template-columns: repeat(3, 52px);
+      gap: 6px;
+    }
+    .shooter-actions {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .shooter-controls button {
+      min-width: 52px;
+      min-height: 48px;
+      padding: 6px 11px;
+      border: 2px solid #fff;
+      background: #8c78c7;
+      box-shadow: 0 4px 0 #6e5ca8;
+      font-size: 15px;
+    }
+    .shooter-actions button[data-shooter-action="fire"] {
+      background: #ff70a6;
+      box-shadow: 0 4px 0 #c94f80;
+    }
+    .shooter-hint {
+      display: none;
+      margin: 8px 0 0;
+      color: #806582;
+      font-size: 12px;
+      font-weight: 800;
+      text-align: center;
+    }
+    body.shooter-active .challenge-board,
+    body.shooter-active .controls { display: none; }
+    body.shooter-active .shooter-controls { display: grid; }
+    body.shooter-active .shooter-hint { display: block; }
+    body.shooter-active .rival-scores::before { content: "训练赛 AI 队伍"; }
+    body.shooter-active canvas {
+      background: #171728;
+      animation: none;
+    }
     .music-link {
       display: flex;
       align-items: center;
@@ -594,6 +636,8 @@
       .game-shell { border-width: 4px; }
       .controls { gap: 6px; }
       .controls button { min-width: 48px; height: 48px; }
+      .shooter-move-pad { grid-template-columns: repeat(3, 46px); gap: 4px; }
+      .shooter-controls button { min-width: 46px; min-height: 44px; padding: 5px 8px; }
       .rival-scores { gap: 6px; }
       .rival-score { padding: 5px 8px; font-size: 12px; }
       .music-player { gap: 7px; padding: 8px; }
@@ -658,6 +702,13 @@
           <h2 id="title">LIVE 即将开场！</h2>
           <p id="message">完成随机任务拿奖励分；舞台事件会改变局势。✦ 冻结 · ◇ 护盾 · ♛ 狂热双倍分</p>
           <div class="setup-settings">
+            <label for="gameMode">游戏模式</label>
+            <select id="gameMode">
+              <option value="snake">乐队贪吃蛇</option>
+              <option value="shooter">第一人称攻防</option>
+            </select>
+          </div>
+          <div class="setup-settings">
             <label for="difficulty">演出难度</label>
             <select id="difficulty">
               <option value="easy">休闲 · 慢速</option>
@@ -677,6 +728,22 @@
       <button data-dir="right" aria-label="向右">→</button>
       <button class="pause" id="pause" aria-label="暂停">Ⅱ</button>
     </div>
+    <div class="shooter-controls" id="shooterControls" aria-label="射击模式控制">
+      <div class="shooter-move-pad">
+        <button data-shooter-action="turn-left" aria-label="向左转">↶</button>
+        <button data-shooter-action="forward" aria-label="前进">↑</button>
+        <button data-shooter-action="turn-right" aria-label="向右转">↷</button>
+        <button data-shooter-action="strafe-left" aria-label="向左平移">←</button>
+        <button data-shooter-action="back" aria-label="后退">↓</button>
+        <button data-shooter-action="strafe-right" aria-label="向右平移">→</button>
+      </div>
+      <div class="shooter-actions">
+        <button data-shooter-action="fire">发射</button>
+        <button data-shooter-action="interact">按住安装 / 拆除</button>
+        <button class="pause" id="shooterPause" aria-label="暂停">Ⅱ</button>
+      </div>
+    </div>
+    <p class="shooter-hint" id="shooterHint">PC：WASD 移动 · 鼠标瞄准 · 左键发射 · 按住 E 安装 / 拆除 · R 换弹</p>
     <a class="music-link" href="https://qishui.douyin.com/s/i4rqJv4v/" target="_blank" rel="noopener noreferrer">
       <span aria-hidden="true">♫</span>
       <span>在汽水音乐播放《しゅわりん☆どり～みん》 ↗</span>
@@ -706,6 +773,7 @@
     const stageEventTimerEl = document.getElementById("stageEventTimer");
     const gameToastEl = document.getElementById("gameToast");
     const difficultySelect = document.getElementById("difficulty");
+    const gameModeSelect = document.getElementById("gameMode");
     const effectStatusEl = document.getElementById("effectStatus");
     const musicFileInput = document.getElementById("musicFile");
     const musicToggle = document.getElementById("musicToggle");
@@ -725,7 +793,9 @@
     const messageEl = document.getElementById("message");
     const startBtn = document.getElementById("start");
     const pauseBtn = document.getElementById("pause");
+    const shooterPauseBtn = document.getElementById("shooterPause");
     const rivalScoresEl = document.getElementById("rivalScores");
+    const statLabels = [...document.querySelectorAll(".stat small")];
     const kasumiImage = new Image();
     kasumiImage.src = "kasumi.jpg";
     kasumiImage.onload = draw;
@@ -773,8 +843,31 @@
       {type:"shield", symbol:"◇", color:"#73c887"},
       {type:"fever", symbol:"♛", color:"#ff70a6"}
     ];
+    const shooterMap = [
+      "111111111111",
+      "100000000001",
+      "101100100101",
+      "100000000001",
+      "101011010101",
+      "100000000001",
+      "100110110001",
+      "100000000001",
+      "101011010101",
+      "100000000001",
+      "101100100101",
+      "111111111111"
+    ];
+    const shooterSites = [
+      {name:"A 点", x:9.5, y:1.5},
+      {name:"B 点", x:9.5, y:9.5}
+    ];
+    const shooterPortraits = rivalPortraits.slice(0, 3);
+    const shooterTickMs = 100;
     let bestScore = Number(localStorage.getItem("popipaBestScore")) || 0;
     let currentDifficulty = "easy";
+    let gameMode = "snake";
+    let shooterState = null;
+    let shooterInteractHeld = false;
     let level = 1;
     let snake, rivals, food, direction, nextDirection, score, combo, timer, running, paused, rivalSlowTicks;
     let mission, shieldCharges, feverTicks, stageEvent, stageEventTicks, stageEventCooldown;
@@ -932,6 +1025,10 @@
     }
 
     function updateStats() {
+      statLabels[0].textContent = "SCORE";
+      statLabels[1].textContent = "COMBO";
+      statLabels[2].textContent = "LEVEL";
+      statLabels[3].textContent = "BEST";
       scoreEl.textContent = score;
       comboEl.textContent = "x" + combo;
       level = Math.floor(score / 100) + 1;
@@ -969,6 +1066,10 @@
     }
 
     function draw() {
+      if (gameMode === "shooter") {
+        drawShooter();
+        return;
+      }
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
       for (let row = 0; row < size; row++) {
@@ -1083,8 +1184,253 @@
       });
     }
 
+    function shooterWallAt(x, y) {
+      const tileX = Math.floor(x);
+      const tileY = Math.floor(y);
+      const row = shooterMap[tileY];
+      return !row || row.charAt(tileX) !== "0";
+    }
+
+    function moveShooterEntity(entity, dx, dy) {
+      const radius = .2;
+      const nextX = entity.x + dx;
+      const nextY = entity.y + dy;
+      if (!shooterWallAt(nextX + Math.sign(dx) * radius, entity.y)) entity.x = nextX;
+      if (!shooterWallAt(entity.x, nextY + Math.sign(dy) * radius)) entity.y = nextY;
+    }
+
+    function shooterDistance(a, b) {
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    }
+
+    function normalizeAngle(angle) {
+      return ((angle + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+    }
+
+    function shooterHasLineOfSight(from, to) {
+      const dx = to.x - from.x;
+      const dy = to.y - from.y;
+      const distance = Math.hypot(dx, dy);
+      const steps = Math.ceil(distance / .08);
+      for (let i = 1; i < steps; i++) {
+        const progress = i / steps;
+        if (shooterWallAt(from.x + dx * progress, from.y + dy * progress)) return false;
+      }
+      return true;
+    }
+
+    function drawShooter() {
+      if (!shooterState) return;
+      const width = canvas.width;
+      const height = canvas.height;
+      const horizon = height * .48;
+      const fieldOfView = Math.PI / 3;
+      const rayWidth = 4;
+      const wallDepths = [];
+      const sky = ctx.createLinearGradient(0, 0, 0, horizon);
+      sky.addColorStop(0, "#28263d");
+      sky.addColorStop(1, "#77708f");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, width, horizon);
+      const floor = ctx.createLinearGradient(0, horizon, 0, height);
+      floor.addColorStop(0, "#66536f");
+      floor.addColorStop(1, "#242334");
+      ctx.fillStyle = floor;
+      ctx.fillRect(0, horizon, width, height - horizon);
+
+      for (let x = 0; x < width; x += rayWidth) {
+        const rayAngle = shooterState.player.angle + (x / width - .5) * fieldOfView;
+        const rayX = Math.cos(rayAngle);
+        const rayY = Math.sin(rayAngle);
+        let distance = .04;
+        while (distance < 16 && !shooterWallAt(
+          shooterState.player.x + rayX * distance,
+          shooterState.player.y + rayY * distance
+        )) distance += .035;
+        const correctedDistance = Math.max(.15, distance * Math.cos(rayAngle - shooterState.player.angle));
+        wallDepths[Math.floor(x / rayWidth)] = correctedDistance;
+        const wallHeight = Math.min(height, height * .8 / correctedDistance);
+        const top = horizon - wallHeight / 2;
+        const shade = Math.max(35, 185 - correctedDistance * 13);
+        ctx.fillStyle = `rgb(${Math.round(shade * .78)},${Math.round(shade * .66)},${Math.round(shade * .96)})`;
+        ctx.fillRect(x, top, rayWidth + 1, wallHeight);
+        if (Math.floor(distance * 3) % 2 === 0) {
+          ctx.fillStyle = "rgba(255,255,255,.07)";
+          ctx.fillRect(x, top, 1, wallHeight);
+        }
+      }
+
+      const visibleEnemies = shooterState.enemies
+        .filter(enemy => enemy.alive)
+        .map(enemy => {
+          const dx = enemy.x - shooterState.player.x;
+          const dy = enemy.y - shooterState.player.y;
+          const distance = Math.hypot(dx, dy);
+          const angle = normalizeAngle(Math.atan2(dy, dx) - shooterState.player.angle);
+          return {enemy, distance, angle};
+        })
+        .filter(item => Math.abs(item.angle) < fieldOfView * .72 &&
+          shooterHasLineOfSight(shooterState.player, item.enemy))
+        .sort((a, b) => b.distance - a.distance);
+
+      visibleEnemies.forEach(item => {
+        const screenX = width / 2 + Math.tan(item.angle) / Math.tan(fieldOfView / 2) * width / 2;
+        const depth = wallDepths[Math.max(0, Math.min(wallDepths.length - 1, Math.floor(screenX / rayWidth)))];
+        if (item.distance > depth + .15) return;
+        const spriteHeight = Math.min(290, height * .48 / item.distance);
+        const spriteWidth = spriteHeight * .42;
+        const top = horizon - spriteHeight * .28;
+        const bodyTop = top + spriteHeight * .32;
+        ctx.fillStyle = item.enemy.color;
+        ctx.beginPath();
+        ctx.roundRect(screenX - spriteWidth * .32, bodyTop, spriteWidth * .64, spriteHeight * .62, spriteWidth * .18);
+        ctx.fill();
+        ctx.fillStyle = "#fff2e8";
+        ctx.beginPath();
+        ctx.arc(screenX, top + spriteHeight * .2, spriteWidth * .27, 0, Math.PI * 2);
+        ctx.fill();
+        if (item.enemy.image.complete && item.enemy.image.naturalWidth > 0) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(screenX, top + spriteHeight * .2, spriteWidth * .24, 0, Math.PI * 2);
+          ctx.clip();
+          ctx.drawImage(item.enemy.image, screenX - spriteWidth * .24, top + spriteHeight * .2 - spriteWidth * .24, spriteWidth * .48, spriteWidth * .48);
+          ctx.restore();
+        }
+        const barWidth = spriteWidth * .8;
+        ctx.fillStyle = "rgba(30,20,40,.75)";
+        ctx.fillRect(screenX - barWidth / 2, top - 10, barWidth, 5);
+        ctx.fillStyle = "#92e3a8";
+        ctx.fillRect(screenX - barWidth / 2, top - 10, barWidth * Math.max(0, item.enemy.hp) / 100, 5);
+      });
+
+      drawShooterMarker(shooterState.site, shooterState.site.name, "#ffd66b", wallDepths, fieldOfView, horizon);
+      if (shooterState.bomb.planted) {
+        drawShooterMarker(shooterState.bomb, "节拍装置", "#ff70a6", wallDepths, fieldOfView, horizon);
+      }
+      drawShooterMiniMap();
+
+      ctx.fillStyle = "rgba(26,21,38,.78)";
+      ctx.fillRect(width / 2 - 150, 12, 300, 54);
+      ctx.fillStyle = "#fff";
+      ctx.textAlign = "center";
+      ctx.font = "bold 18px Microsoft YaHei";
+      const roleName = shooterState.role === "attack" ? "进攻方" : "防守方";
+      const clock = shooterState.bomb.planted
+        ? `装置 ${Math.ceil(shooterState.bomb.timeLeft)}s`
+        : `${Math.ceil(shooterState.timeLeft)}s`;
+      ctx.fillText(`第 ${shooterState.round} 回合 · ${roleName} · ${clock}`, width / 2, 36);
+      ctx.font = "bold 13px Microsoft YaHei";
+      ctx.fillStyle = "#ffe4a3";
+      ctx.fillText(shooterState.bomb.planted ? "靠近装置并按住 E 拆除" : `目标：${shooterState.site.name} · ${shooterState.ammo}/${shooterState.reserve}`, width / 2, 56);
+
+      ctx.strokeStyle = shooterState.hitMarker > 0 ? "#ffd66b" : "rgba(255,255,255,.9)";
+      ctx.lineWidth = 3;
+      const cx = width / 2, cy = horizon + 16;
+      ctx.beginPath();
+      ctx.moveTo(cx - 11, cy); ctx.lineTo(cx - 4, cy);
+      ctx.moveTo(cx + 4, cy); ctx.lineTo(cx + 11, cy);
+      ctx.moveTo(cx, cy - 11); ctx.lineTo(cx, cy - 4);
+      ctx.moveTo(cx, cy + 4); ctx.lineTo(cx, cy + 11);
+      ctx.stroke();
+      drawShooterBlaster();
+      if (shooterState.hitFlash > 0) {
+        ctx.fillStyle = `rgba(255,80,120,${shooterState.hitFlash * .22})`;
+        ctx.fillRect(0, 0, width, height);
+      }
+      if (shooterState.muzzleFlash > 0) {
+        ctx.fillStyle = `rgba(255,220,140,${shooterState.muzzleFlash * 3})`;
+        ctx.beginPath();
+        ctx.arc(width / 2, height - 90, 28, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (shooterState.plantProgress > 0 || shooterState.defuseProgress > 0) {
+        const progress = Math.max(shooterState.plantProgress, shooterState.defuseProgress) / 2.5;
+        ctx.fillStyle = "rgba(30,20,40,.8)";
+        ctx.fillRect(width / 2 - 110, height - 52, 220, 14);
+        ctx.fillStyle = "#ffd66b";
+        ctx.fillRect(width / 2 - 106, height - 48, 212 * Math.min(1, progress), 6);
+      }
+    }
+
+    function drawShooterMarker(marker, label, color, wallDepths, fieldOfView, horizon) {
+      const dx = marker.x - shooterState.player.x;
+      const dy = marker.y - shooterState.player.y;
+      const angle = normalizeAngle(Math.atan2(dy, dx) - shooterState.player.angle);
+      const distance = Math.hypot(dx, dy);
+      if (Math.abs(angle) > fieldOfView * .48 || !shooterHasLineOfSight(shooterState.player, marker)) return;
+      const x = canvas.width / 2 + Math.tan(angle) / Math.tan(fieldOfView / 2) * canvas.width / 2;
+      const depth = wallDepths[Math.max(0, Math.min(wallDepths.length - 1, Math.floor(x / 4)))];
+      if (distance > depth) return;
+      const y = horizon + Math.min(170, 95 / distance);
+      ctx.fillStyle = color;
+      ctx.font = `900 ${Math.max(14, Math.min(26, 34 / distance))}px Microsoft YaHei`;
+      ctx.textAlign = "center";
+      ctx.fillText(label, x, y);
+    }
+
+    function drawShooterMiniMap() {
+      const tile = 9;
+      const left = 16, top = 16;
+      ctx.fillStyle = "rgba(20,18,32,.78)";
+      ctx.fillRect(left - 5, top - 5, shooterMap[0].length * tile + 10, shooterMap.length * tile + 10);
+      shooterMap.forEach((row, y) => [...row].forEach((value, x) => {
+        ctx.fillStyle = value === "1" ? "#8f86a7" : "#342f47";
+        ctx.fillRect(left + x * tile, top + y * tile, tile - 1, tile - 1);
+      }));
+      shooterSites.forEach(site => {
+        ctx.fillStyle = site.name === shooterState.site.name ? "#ffd66b" : "#e2bb82";
+        ctx.fillRect(left + Math.floor(site.x) * tile + 2, top + Math.floor(site.y) * tile + 2, 5, 5);
+      });
+      if (shooterState.bomb.planted) {
+        ctx.fillStyle = "#ff70a6";
+        ctx.beginPath();
+        ctx.arc(left + shooterState.bomb.x * tile, top + shooterState.bomb.y * tile, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      shooterState.enemies.filter(enemy => enemy.alive).forEach(enemy => {
+        ctx.fillStyle = "#ff849c";
+        ctx.beginPath();
+        ctx.arc(left + enemy.x * tile, top + enemy.y * tile, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.fillStyle = "#8ee6c4";
+      ctx.beginPath();
+      ctx.arc(left + shooterState.player.x * tile, top + shooterState.player.y * tile, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#8ee6c4";
+      ctx.beginPath();
+      ctx.moveTo(left + shooterState.player.x * tile, top + shooterState.player.y * tile);
+      ctx.lineTo(left + (shooterState.player.x + Math.cos(shooterState.player.angle) * .8) * tile,
+        top + (shooterState.player.y + Math.sin(shooterState.player.angle) * .8) * tile);
+      ctx.stroke();
+    }
+
+    function drawShooterBlaster() {
+      const cx = canvas.width / 2;
+      const base = canvas.height;
+      ctx.fillStyle = "#302a44";
+      ctx.beginPath();
+      ctx.moveTo(cx - 78, base);
+      ctx.lineTo(cx - 54, base - 118);
+      ctx.lineTo(cx + 45, base - 118);
+      ctx.lineTo(cx + 76, base);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#b49ae8";
+      ctx.fillRect(cx - 28, base - 156, 56, 88);
+      ctx.fillStyle = "#ffe09a";
+      ctx.fillRect(cx - 9, base - 174, 18, 30);
+      ctx.fillStyle = "#e7dafa";
+      ctx.fillRect(cx - 7, base - 136, 14, 52);
+    }
+
     function tick() {
       if (!running || paused) return;
+      if (gameMode === "shooter") {
+        tickShooter();
+        return;
+      }
       direction = nextDirection;
       const head = snake[0];
       let next = {
@@ -1242,7 +1588,323 @@
       if (particles.length) requestAnimationFrame(animateParticles);
     }
 
+    function startShooterMatch() {
+      currentDifficulty = difficultySelect.value;
+      gameMode = "shooter";
+      document.body.classList.add("shooter-active");
+      canvas.setAttribute("aria-label", "第一人称攻防竞技场");
+      canvas.dataset.difficulty = currentDifficulty;
+      shooterState = null;
+      startShooterRound(true);
+    }
+
+    function startShooterRound(newMatch) {
+      const round = newMatch || !shooterState ? 1 : shooterState.round + 1;
+      const wins = newMatch || !shooterState
+        ? Number(localStorage.getItem("popipaShooterWins")) || 0
+        : shooterState.wins;
+      const role = round % 2 === 1 ? "attack" : "defend";
+      const site = shooterSites[Math.floor(Math.random() * shooterSites.length)];
+      const starts = role === "attack"
+        ? [{x:8.5,y:1.5},{x:8.5,y:9.5},{x:6.5,y:5.5}]
+        : [{x:1.5,y:2.5},{x:1.5,y:5.5},{x:1.5,y:9.5}];
+      shooterState = {
+        round, wins, role, site,
+        player:{
+          x:role === "attack" ? 1.5 : 10.5,
+          y:role === "attack" ? 1.5 : 10.5,
+          angle:role === "attack" ? 0 : Math.PI,
+          hp:100
+        },
+        enemies:starts.map((position, index) => ({
+          ...position,
+          name:`训练 AI ${index + 1}`,
+          image:shooterPortraits[index],
+          color:["#e989b4","#6871c8","#65a9c5"][index],
+          hp:100,
+          alive:true,
+          carrier:role === "defend" && index === 0,
+          speed:.7 + index * .06,
+          fireCooldown:1.2 + index * .25
+        })),
+        timeLeft:60,
+        bomb:{planted:false,x:site.x,y:site.y,timeLeft:0},
+        plantProgress:0,
+        enemyPlantProgress:0,
+        defuseProgress:0,
+        enemyDefuseProgress:0,
+        kills:0,
+        ammo:12,
+        reserve:48,
+        reloadTimer:0,
+        shotCooldown:0,
+        hitFlash:0,
+        hitMarker:0,
+        muzzleFlash:0,
+        roundComplete:false
+      };
+      shooterInteractHeld = false;
+      paused = false;
+      running = true;
+      overlay.classList.add("hidden");
+      startBtn.textContent = "开始演出";
+      pauseBtn.textContent = "Ⅱ";
+      shooterPauseBtn.textContent = "Ⅱ";
+      clearInterval(timer);
+      timer = setInterval(tick, shooterTickMs);
+      updateShooterHUD();
+      updateShooterScoreboard();
+      draw();
+      showToast(`第 ${round} 回合：${role === "attack" ? "进攻方" : "防守方"} · 目标 ${site.name}`, "mission");
+    }
+
+    function updateShooterHUD() {
+      if (!shooterState) return;
+      statLabels[0].textContent = "击倒";
+      statLabels[1].textContent = "生命";
+      statLabels[2].textContent = "回合";
+      statLabels[3].textContent = "胜利";
+      scoreEl.textContent = shooterState.kills;
+      comboEl.textContent = `${Math.max(0, Math.ceil(shooterState.player.hp))}%`;
+      levelEl.textContent = shooterState.round;
+      bestScoreEl.textContent = shooterState.wins;
+      if (shooterState.bomb.planted) {
+        effectStatusEl.textContent = `节拍装置已启动 · ${shooterState.ammo}/${shooterState.reserve} 发`;
+      } else if (shooterState.role === "attack") {
+        effectStatusEl.textContent = `进攻方：前往 ${shooterState.site.name} 并按住 E 安放 · ${shooterState.ammo}/${shooterState.reserve} 发`;
+      } else {
+        effectStatusEl.textContent = `防守方：阻止对手安放并拆除装置 · ${shooterState.ammo}/${shooterState.reserve} 发`;
+      }
+    }
+
+    function updateShooterScoreboard() {
+      if (!shooterState) return;
+      rivalScoresEl.replaceChildren();
+      shooterState.enemies.forEach(enemy => {
+        const tag = document.createElement("span");
+        tag.className = "rival-score";
+        tag.style.borderColor = enemy.color;
+        tag.textContent = `${enemy.name} ${enemy.alive ? `${Math.ceil(enemy.hp)} HP` : "· 退场"}`;
+        rivalScoresEl.append(tag);
+      });
+    }
+
+    function finishShooterRound(won, reason) {
+      if (!running || !shooterState) return;
+      running = false;
+      clearInterval(timer);
+      shooterState.roundComplete = true;
+      if (won) {
+        shooterState.wins += 1;
+        localStorage.setItem("popipaShooterWins", String(shooterState.wins));
+      }
+      updateShooterHUD();
+      titleEl.textContent = won ? "回合胜利！" : "回合结束";
+      messageEl.textContent = `第 ${shooterState.round} 回合 · ${reason}`;
+      startBtn.textContent = "下一回合";
+      overlay.classList.remove("hidden");
+      showToast(won ? "本回合拿下！" : "本回合失利，再试一次。", won ? "reward" : "event");
+    }
+
+    function plantShooterObjective() {
+      shooterState.bomb = {
+        planted:true,
+        x:shooterState.site.x,
+        y:shooterState.site.y,
+        timeLeft:18
+      };
+      shooterState.plantProgress = 0;
+      shooterState.enemyPlantProgress = 0;
+      showToast("节拍装置已启动！守住 18 秒，或阻止对手拆除。", "event");
+      updateShooterHUD();
+    }
+
+    function interactShooter() {
+      if (!running || !shooterState) return;
+      if (shooterState.role === "attack" && !shooterState.bomb.planted &&
+          shooterDistance(shooterState.player, shooterState.site) <= 1.15) {
+        shooterInteractHeld = true;
+      } else if (shooterState.role === "defend" && shooterState.bomb.planted &&
+          shooterDistance(shooterState.player, shooterState.bomb) <= 1.15) {
+        shooterInteractHeld = true;
+      } else {
+        showToast(shooterState.role === "attack" ? `靠近 ${shooterState.site.name} 才能安放` : "靠近已启动的装置才能拆除", "event");
+      }
+    }
+
+    function moveShooterPlayer(action) {
+      if (!running || paused || !shooterState) return;
+      const player = shooterState.player;
+      const step = .34;
+      if (action === "turn-left") player.angle -= .18;
+      else if (action === "turn-right") player.angle += .18;
+      else {
+        let angle = player.angle;
+        if (action === "back") angle += Math.PI;
+        if (action === "strafe-left") angle -= Math.PI / 2;
+        if (action === "strafe-right") angle += Math.PI / 2;
+        moveShooterEntity(player, Math.cos(angle) * step, Math.sin(angle) * step);
+      }
+      player.angle = normalizeAngle(player.angle);
+      draw();
+    }
+
+    function reloadShooter() {
+      if (!running || !shooterState || shooterState.reloadTimer > 0 ||
+          shooterState.ammo >= 12 || shooterState.reserve <= 0) return;
+      shooterState.reloadTimer = .9;
+      showToast("节拍脉冲枪换弹中…", "mission");
+    }
+
+    function fireShooter() {
+      if (!running || paused || !shooterState || shooterState.shotCooldown > 0 ||
+          shooterState.reloadTimer > 0) return;
+      if (shooterState.ammo <= 0) {
+        showToast("弹匣空了，按 R 换弹", "event");
+        return;
+      }
+      shooterState.ammo -= 1;
+      shooterState.shotCooldown = .28;
+      shooterState.muzzleFlash = .12;
+      const player = shooterState.player;
+      const target = shooterState.enemies
+        .filter(enemy => enemy.alive)
+        .map(enemy => ({
+          enemy,
+          distance:shooterDistance(player, enemy),
+          angle:Math.abs(normalizeAngle(Math.atan2(enemy.y - player.y, enemy.x - player.x) - player.angle))
+        }))
+        .filter(item => item.distance < 10 && item.angle < .11 &&
+          shooterHasLineOfSight(player, item.enemy))
+        .sort((a, b) => a.distance - b.distance)[0];
+      if (target) {
+        target.enemy.hp -= 40;
+        shooterState.hitMarker = .2;
+        if (target.enemy.hp <= 0) {
+          target.enemy.alive = false;
+          shooterState.kills += 1;
+          showToast(`${target.enemy.name} 被能量脉冲击退`, "reward");
+        }
+        updateShooterScoreboard();
+      }
+      updateShooterHUD();
+      draw();
+    }
+
+    function tickShooter() {
+      const s = shooterState;
+      if (!s || !running || paused) return;
+      const dt = shooterTickMs / 1000;
+      s.shotCooldown = Math.max(0, s.shotCooldown - dt);
+      s.hitFlash = Math.max(0, s.hitFlash - dt);
+      s.hitMarker = Math.max(0, s.hitMarker - dt);
+      s.muzzleFlash = Math.max(0, s.muzzleFlash - dt);
+      if (s.reloadTimer > 0) {
+        s.reloadTimer -= dt;
+        if (s.reloadTimer <= 0) {
+          const loaded = Math.min(12 - s.ammo, s.reserve);
+          s.ammo += loaded;
+          s.reserve -= loaded;
+          showToast("换弹完成", "mission");
+        }
+      }
+
+      if (!s.bomb.planted) s.timeLeft -= dt;
+      else s.bomb.timeLeft -= dt;
+      updateShooterEnemies(dt);
+      if (!running) return;
+
+      const aliveEnemies = s.enemies.filter(enemy => enemy.alive);
+      if (aliveEnemies.length === 0 && !s.bomb.planted) {
+        finishShooterRound(true, "对手队伍已全部退场");
+        return;
+      }
+
+      if (s.role === "attack" && !s.bomb.planted) {
+        if (shooterDistance(s.player, s.site) <= 1.15 && shooterInteractHeld) {
+          s.plantProgress += dt;
+          if (s.plantProgress >= 2.5) plantShooterObjective();
+        } else {
+          s.plantProgress = 0;
+        }
+      } else if (s.role === "defend" && !s.bomb.planted) {
+        let carrier = aliveEnemies.find(enemy => enemy.carrier);
+        if (!carrier) {
+          carrier = aliveEnemies[0];
+          if (carrier) {
+            carrier.carrier = true;
+            showToast(`${carrier.name} 接过装置，正在前往目标点`, "event");
+          }
+        }
+        if (carrier && shooterDistance(carrier, s.site) <= .8) {
+          s.enemyPlantProgress += dt;
+          if (s.enemyPlantProgress >= 2.5) plantShooterObjective();
+        } else {
+          s.enemyPlantProgress = 0;
+        }
+      }
+
+      if (s.bomb.planted) {
+        if (s.role === "defend" && shooterDistance(s.player, s.bomb) <= 1.15 && shooterInteractHeld) {
+          s.defuseProgress += dt;
+          if (s.defuseProgress >= 2.5) {
+            finishShooterRound(true, "成功拆除节拍装置");
+            return;
+          }
+        } else {
+          s.defuseProgress = 0;
+        }
+        if (s.role === "attack") {
+          const defuserNearby = aliveEnemies.some(enemy => shooterDistance(enemy, s.bomb) <= .8);
+          s.enemyDefuseProgress = defuserNearby ? s.enemyDefuseProgress + dt : 0;
+          if (s.enemyDefuseProgress >= 3) {
+            finishShooterRound(false, "对手拆除了节拍装置");
+            return;
+          }
+        }
+        if (s.bomb.timeLeft <= 0) {
+          finishShooterRound(s.role === "attack", s.role === "attack" ? "装置成功启动" : "装置倒计时结束");
+          return;
+        }
+      } else if (s.timeLeft <= 0) {
+        finishShooterRound(s.role === "defend", s.role === "defend" ? "成功守住目标点" : "进攻时间耗尽，未能安放");
+        return;
+      }
+
+      updateShooterHUD();
+      draw();
+    }
+
+    function updateShooterEnemies(dt) {
+      const s = shooterState;
+      const difficultyDamage = currentDifficulty === "hard" ? 12 : currentDifficulty === "normal" ? 8 : 5;
+      s.enemies.forEach(enemy => {
+        if (!running || !enemy.alive) return;
+        let target = s.player;
+        if (s.role === "defend" && enemy.carrier && !s.bomb.planted) target = s.site;
+        else if (s.bomb.planted && s.role === "attack") target = s.bomb;
+        const distance = shooterDistance(enemy, target);
+        if (distance > .65) {
+          const step = Math.min(distance - .55, enemy.speed * dt);
+          moveShooterEntity(enemy, (target.x - enemy.x) / distance * step, (target.y - enemy.y) / distance * step);
+        }
+        const playerDistance = shooterDistance(enemy, s.player);
+        if (playerDistance <= 6 && shooterHasLineOfSight(enemy, s.player)) {
+          enemy.fireCooldown -= dt;
+          if (enemy.fireCooldown <= 0) {
+            s.player.hp -= difficultyDamage;
+            s.hitFlash = .8;
+            enemy.fireCooldown = 1.5 + Math.random() * .6;
+            if (s.player.hp <= 0) finishShooterRound(false, "能量值耗尽");
+          }
+        }
+      });
+    }
+
     function startGame() {
+      gameMode = "snake";
+      document.body.classList.remove("shooter-active");
+      canvas.setAttribute("aria-label", "贪吃蛇游戏");
       currentDifficulty = difficultySelect.value;
       canvas.dataset.difficulty = currentDifficulty;
       reset();
@@ -1254,12 +1916,33 @@
       showToast(`本场任务：${mission.title}`, "mission");
     }
 
+    function updateModePreview() {
+      if (gameModeSelect.value === "shooter") {
+        titleEl.textContent = "Tactical LIVE";
+        messageEl.textContent = "进攻方到达 A / B 点并安放节拍装置；防守方阻止安放或拆除装置。能量枪无血腥表现。";
+        startBtn.textContent = shooterState && shooterState.roundComplete && gameMode === "shooter" ? "下一回合" : "开始对战";
+      } else {
+        titleEl.textContent = "LIVE 即将开场！";
+        messageEl.textContent = "完成随机任务拿奖励分；舞台事件会改变局势。✦ 冻结 · ◇ 护盾 · ♛ 狂热双倍分";
+        startBtn.textContent = "开始演出";
+      }
+    }
+
     function startOrResume() {
       if (paused) {
         paused = false;
         overlay.classList.add("hidden");
-        startBtn.textContent = "开始演出";
+        startBtn.textContent = gameMode === "shooter" ? "开始对战" : "开始演出";
         pauseBtn.textContent = "Ⅱ";
+        shooterPauseBtn.textContent = "Ⅱ";
+        return;
+      }
+      if (gameModeSelect.value === "shooter") {
+        if (gameMode === "shooter" && shooterState && shooterState.roundComplete) {
+          startShooterRound(false);
+        } else {
+          startShooterMatch();
+        }
         return;
       }
       startGame();
@@ -1289,6 +1972,31 @@
     }
 
     document.addEventListener("keydown", event => {
+      if (gameMode === "shooter") {
+        const key = event.key.toLowerCase();
+        const shooterKeys = {
+          w:"forward", ArrowUp:"forward",
+          s:"back", ArrowDown:"back",
+          a:"strafe-left", d:"strafe-right",
+          ArrowLeft:"turn-left", ArrowRight:"turn-right"
+        };
+        if (shooterKeys[key] || shooterKeys[event.key]) {
+          event.preventDefault();
+          moveShooterPlayer(shooterKeys[key] || shooterKeys[event.key]);
+        } else if (key === "e") {
+          event.preventDefault();
+          interactShooter();
+        } else if (key === "r") {
+          event.preventDefault();
+          reloadShooter();
+        } else if (event.code === "Space") {
+          event.preventDefault();
+          fireShooter();
+        } else if (event.key === "Escape") {
+          togglePause();
+        }
+        return;
+      }
       const map = {ArrowLeft:"left", a:"left", A:"left", ArrowRight:"right", d:"right", D:"right",
                    ArrowUp:"up", w:"up", W:"up", ArrowDown:"down", s:"down", S:"down"};
       if (map[event.key]) {
@@ -1298,8 +2006,46 @@
       if (event.code === "Space") togglePause();
     });
 
+    document.addEventListener("keyup", event => {
+      if (gameMode === "shooter" && event.key.toLowerCase() === "e") shooterInteractHeld = false;
+    });
+
     document.querySelectorAll("[data-dir]").forEach(button => {
       button.addEventListener("click", () => setDirection(button.dataset.dir));
+    });
+
+    document.querySelectorAll("[data-shooter-action]").forEach(button => {
+      const action = button.dataset.shooterAction;
+      if (action === "interact") {
+        button.addEventListener("pointerdown", event => {
+          event.preventDefault();
+          interactShooter();
+        });
+        button.addEventListener("pointerup", () => { shooterInteractHeld = false; });
+        button.addEventListener("pointercancel", () => { shooterInteractHeld = false; });
+        button.addEventListener("click", event => {
+          if (event.detail === 0) {
+            interactShooter();
+            setTimeout(() => { shooterInteractHeld = false; }, 2600);
+          }
+        });
+      } else {
+        button.addEventListener("click", () => {
+          if (action === "fire") fireShooter();
+          else moveShooterPlayer(action);
+        });
+      }
+    });
+
+    gameModeSelect.addEventListener("change", updateModePreview);
+    shooterPauseBtn.addEventListener("click", togglePause);
+    canvas.addEventListener("mousemove", event => {
+      if (gameMode !== "shooter" || !running || paused || !shooterState) return;
+      shooterState.player.angle = normalizeAngle(shooterState.player.angle + event.movementX * .003);
+      draw();
+    });
+    canvas.addEventListener("click", () => {
+      if (gameMode === "shooter" && running && !paused) fireShooter();
     });
 
     musicFileInput.addEventListener("change", () => {
@@ -1376,6 +2122,15 @@
       const touch = event.changedTouches[0];
       const dx = touch.clientX - touchStart.x;
       const dy = touch.clientY - touchStart.y;
+      if (gameMode === "shooter") {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < 20) fireShooter();
+        else if (shooterState) {
+          shooterState.player.angle = normalizeAngle(shooterState.player.angle + dx * .006);
+          draw();
+        }
+        touchStart = null;
+        return;
+      }
       if (Math.max(Math.abs(dx), Math.abs(dy)) < 20) return;
       setDirection(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up"));
       touchStart = null;
@@ -1385,17 +2140,19 @@
       if (!running) return;
       paused = !paused;
       pauseBtn.textContent = paused ? "▶" : "Ⅱ";
+      shooterPauseBtn.textContent = paused ? "▶" : "Ⅱ";
       if (paused) {
-        titleEl.textContent = "演出暂停中";
-        messageEl.textContent = "准备好后继续挑战对手乐团！";
-        startBtn.textContent = "继续演出";
+        titleEl.textContent = gameMode === "shooter" ? "对战暂停中" : "演出暂停中";
+        messageEl.textContent = gameMode === "shooter" ? "准备好后继续攻防回合。" : "准备好后继续挑战对手乐团！";
+        startBtn.textContent = gameMode === "shooter" ? "继续对战" : "继续演出";
         overlay.classList.remove("hidden");
       } else {
-        startBtn.textContent = "开始演出";
+        startBtn.textContent = gameMode === "shooter" ? "开始对战" : "开始演出";
         overlay.classList.add("hidden");
       }
     }
 
+    updateModePreview();
     startBtn.addEventListener("click", startOrResume);
     pauseBtn.addEventListener("click", togglePause);
     reset();
