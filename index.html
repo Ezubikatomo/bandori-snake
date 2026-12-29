@@ -499,6 +499,48 @@
     }
     .map-settings { display: none; }
     body.shooter-setup .map-settings { display: flex; }
+    .instrument-settings { display: none; }
+    body.shooter-setup .instrument-settings {
+      display: flex;
+      align-items: stretch;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .instrument-options {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 7px;
+    }
+    .instrument-choice {
+      min-width: 0;
+      min-height: 92px;
+      padding: 7px 4px;
+      border: 2px solid rgba(140,120,199,.3);
+      border-radius: 12px;
+      color: #69477f;
+      background: rgba(255,255,255,.82);
+      box-shadow: 0 3px 0 rgba(110,92,168,.2);
+      font: 800 11px "Microsoft YaHei", sans-serif;
+      line-height: 1.3;
+    }
+    .instrument-choice[aria-pressed="true"] {
+      border-color: #ff70a6;
+      color: #8d3c73;
+      background: #fff0f6;
+      box-shadow: 0 3px 0 #d85890, 0 0 0 2px rgba(255,112,166,.14);
+    }
+    .instrument-choice span {
+      display: block;
+      margin-bottom: 3px;
+      font-size: 22px;
+    }
+    .instrument-choice strong,
+    .instrument-choice small { display: block; }
+    .instrument-choice small {
+      margin-top: 2px;
+      color: #876e91;
+      font-size: 9px;
+    }
     body.shooter-active .challenge-board,
     body.shooter-active .controls { display: none; }
     body.shooter-active .shooter-controls { display: grid; }
@@ -718,6 +760,20 @@
               <option value="starlight">星光街区</option>
             </select>
           </div>
+          <div class="setup-settings instrument-settings" aria-label="选乐器">
+            <strong>选择本回合乐器</strong>
+            <div class="instrument-options" role="group" aria-label="选择演奏装备">
+              <button type="button" class="instrument-choice" data-instrument-select="guitar" aria-pressed="true">
+                <span aria-hidden="true">🎸</span><strong>星光电吉他</strong><small>均衡 · 40 音符伤害</small>
+              </button>
+              <button type="button" class="instrument-choice" data-instrument-select="keyboard" aria-pressed="false">
+                <span aria-hidden="true">🎹</span><strong>闪耀合成器</strong><small>连奏 · 24 音符伤害</small>
+              </button>
+              <button type="button" class="instrument-choice" data-instrument-select="bass" aria-pressed="false">
+                <span aria-hidden="true">🎸</span><strong>低音贝斯</strong><small>重音 · 60 音符伤害</small>
+              </button>
+            </div>
+          </div>
           <div class="setup-settings">
             <label for="difficulty">演出难度</label>
             <select id="difficulty">
@@ -748,14 +804,14 @@
         <button data-shooter-action="strafe-right" aria-label="向右平移">→</button>
       </div>
       <div class="shooter-actions">
-        <button data-shooter-action="fire">发射</button>
+        <button data-shooter-action="fire">弹奏音符</button>
         <button data-shooter-action="interact">按住安装 / 拆除</button>
         <button data-shooter-action="jump">跳跃</button>
         <button data-shooter-action="crouch">蹲下</button>
         <button class="pause" id="shooterPause" aria-label="暂停">Ⅱ</button>
       </div>
     </div>
-    <p class="shooter-hint" id="shooterHint">PC：WASD 移动 · 鼠标瞄准 · 左键发射 · E 安装 / 拆除 · Space 跳跃 · C / Ctrl 蹲伏 · R 换弹</p>
+    <p class="shooter-hint" id="shooterHint">PC：WASD 移动 · 鼠标瞄准 · 左键弹奏 · E 安装 / 拆除 · Space 跳跃 · C / Ctrl 蹲伏 · R 补充音符</p>
     <a class="music-link" href="https://qishui.douyin.com/s/i4rqJv4v/" target="_blank" rel="noopener noreferrer">
       <span aria-hidden="true">♫</span>
       <span>在汽水音乐播放《しゅわりん☆どり～みん》 ↗</span>
@@ -857,6 +913,12 @@
       {type:"shield", symbol:"◇", color:"#73c887"},
       {type:"fever", symbol:"♛", color:"#ff70a6"}
     ];
+    const shooterInstruments = [
+      {id:"guitar", name:"星光电吉他", shortName:"电吉他", damage:40, cooldown:.28, capacity:12, range:10, accuracy:.11, colors:["#ffe7ad","#ff80ab","#9d78ca"]},
+      {id:"keyboard", name:"闪耀合成器", shortName:"合成器", damage:24, cooldown:.16, capacity:20, range:8, accuracy:.14, colors:["#8ee6e0","#9d8be0","#ff80ab"]},
+      {id:"bass", name:"低音贝斯", shortName:"贝斯", damage:60, cooldown:.52, capacity:8, range:12, accuracy:.08, colors:["#9fe4d2","#558d9b","#52617d"]}
+    ];
+    let selectedShooterInstrument = shooterInstruments[0];
     const shooterMaps = [
       {
         id:"backstage",
@@ -1321,6 +1383,15 @@
       return sprite;
     }
 
+    function selectShooterInstrument(id) {
+      const selected = shooterInstruments.find(instrument => instrument.id === id);
+      if (!selected) return;
+      selectedShooterInstrument = selected;
+      document.querySelectorAll("[data-instrument-select]").forEach(button => {
+        button.setAttribute("aria-pressed", String(button.dataset.instrumentSelect === id));
+      });
+    }
+
     function drawShooter() {
       if (!shooterState) return;
       const width = canvas.width;
@@ -1410,8 +1481,9 @@
       ctx.fillText(`第 ${shooterState.round} 回合 · ${roleName} · ${shooterCurrentMap.name} · ${clock}`, width / 2, 36);
       ctx.font = "bold 13px Microsoft YaHei";
       ctx.fillStyle = "#ffe4a3";
-      ctx.fillText(shooterState.bomb.planted ? "靠近装置并按住 E 拆除" : `目标：${shooterState.site.name} · ${shooterState.ammo}/${shooterState.reserve}`, width / 2, 56);
+      ctx.fillText(shooterState.bomb.planted ? "靠近装置并按住 E 拆除" : `目标：${shooterState.site.name} · ${shooterState.instrument.shortName} 音符 ${shooterState.ammo}/${shooterState.reserve}`, width / 2, 56);
 
+      drawShooterInstrument();
       ctx.strokeStyle = shooterState.hitMarker > 0 ? "#ffd66b" : "rgba(255,255,255,.9)";
       ctx.lineWidth = 3;
       const cx = width / 2, cy = horizon + 16;
@@ -1421,16 +1493,23 @@
       ctx.moveTo(cx, cy - 11); ctx.lineTo(cx, cy - 4);
       ctx.moveTo(cx, cy + 4); ctx.lineTo(cx, cy + 11);
       ctx.stroke();
-      drawShooterBlaster();
       if (shooterState.hitFlash > 0) {
         ctx.fillStyle = `rgba(255,80,120,${shooterState.hitFlash * .22})`;
         ctx.fillRect(0, 0, width, height);
       }
       if (shooterState.muzzleFlash > 0) {
-        ctx.fillStyle = `rgba(255,220,140,${shooterState.muzzleFlash * 3})`;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, shooterState.muzzleFlash * 4);
+        ctx.fillStyle = "#fff1bd";
+        ctx.strokeStyle = "#8ee6e0";
+        ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.arc(width / 2, height - 90, 28, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.arc(width / 2 + 96, height - 190, 18 + shooterState.muzzleFlash * 40, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.font = "bold 42px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText("♪", width / 2 + 116, height - 190);
+        ctx.restore();
       }
       if (shooterState.plantProgress > 0 || shooterState.defuseProgress > 0) {
         const progress = Math.max(shooterState.plantProgress, shooterState.defuseProgress) / 2.5;
@@ -1691,68 +1770,198 @@
       ctx.stroke();
     }
 
-    function drawShooterBlaster() {
+    function drawShooterInstrument() {
       const cx = canvas.width / 2;
       const jumpLift = Math.sin(Math.max(0, Math.min(1, shooterState.player.jumpTimer / .72)) * Math.PI) * 32;
       const crouchDrop = shooterState.player.crouched ? 22 : 0;
       const base = canvas.height - jumpLift + crouchDrop;
+      const instrument = shooterState.instrument;
+      if (instrument.id === "keyboard") {
+        drawShooterKeyboard(cx, base);
+        return;
+      }
       ctx.save();
-      ctx.fillStyle = "#453a58";
+      ctx.translate(cx + 140, base + 10);
+      ctx.rotate(-.18);
+      ctx.scale(.56, .56);
+
+      ctx.strokeStyle = "#ffd66b";
+      ctx.lineWidth = 13;
+      ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.moveTo(cx + 24, base);
-      ctx.lineTo(cx + 45, base - 58);
-      ctx.lineTo(cx + 128, base - 96);
-      ctx.lineTo(cx + 180, base - 83);
-      ctx.lineTo(cx + 192, base - 55);
-      ctx.lineTo(cx + 112, base - 24);
-      ctx.lineTo(cx + 88, base);
+      ctx.moveTo(-76, -174);
+      ctx.lineTo(-136, -8);
+      ctx.stroke();
+
+      const neck = ctx.createLinearGradient(-18, -500, 20, -190);
+      neck.addColorStop(0, "#65444b");
+      neck.addColorStop(1, "#382a3d");
+      ctx.fillStyle = neck;
+      ctx.beginPath();
+      ctx.moveTo(-19, -192);
+      ctx.lineTo(-17, -478);
+      ctx.lineTo(20, -478);
+      ctx.lineTo(23, -192);
       ctx.closePath();
       ctx.fill();
-      const receiver = ctx.createLinearGradient(cx - 30, base - 170, cx + 110, base - 70);
-      receiver.addColorStop(0, "#eee3ff");
-      receiver.addColorStop(.5, "#a98ed8");
-      receiver.addColorStop(1, "#66567e");
-      ctx.fillStyle = receiver;
-      ctx.beginPath();
-      ctx.roundRect(cx - 30, base - 155, 150, 78, 18);
-      ctx.fill();
-      ctx.strokeStyle = "#fff4d1";
+      ctx.strokeStyle = "#f4d8ac";
       ctx.lineWidth = 4;
       ctx.stroke();
-      ctx.fillStyle = "#514467";
+
+      ctx.fillStyle = "#ad85c9";
       ctx.beginPath();
-      ctx.roundRect(cx + 100, base - 137, 115, 34, 12);
+      ctx.moveTo(-17, -474);
+      ctx.lineTo(-30, -520);
+      ctx.lineTo(-14, -548);
+      ctx.lineTo(22, -548);
+      ctx.lineTo(31, -521);
+      ctx.lineTo(20, -474);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#fff1bd";
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.fillStyle = "#ffd66b";
+      const pegRows = instrument.id === "bass" ? [-496, -520] : [-490, -508, -526];
+      [-1, 1].forEach(side => {
+        pegRows.forEach(y => {
+          ctx.beginPath();
+          ctx.arc(side < 0 ? -31 : 32, y, 7, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillRect(side < 0 ? -28 : 25, y - 2, 13, 4);
+        });
+      });
+
+      ctx.strokeStyle = "#d9fff5";
+      ctx.lineWidth = 1.5;
+      const stringCount = instrument.id === "bass" ? 4 : 6;
+      const stringX = string => instrument.id === "bass" ? -12 + string * 8 : -11 + string * 5.2;
+      for (let string = 0; string < stringCount; string++) {
+        const x = stringX(string);
+        ctx.beginPath();
+        ctx.moveTo(x, -535);
+        ctx.lineTo(x, -21);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = "#f4d8ac";
+      ctx.lineWidth = 3;
+      for (let fret = 0; fret < 10; fret++) {
+        const y = -228 - fret * 24;
+        ctx.beginPath();
+        ctx.moveTo(-18, y);
+        ctx.lineTo(21, y);
+        ctx.stroke();
+      }
+
+      const body = ctx.createLinearGradient(-120, -190, 82, 16);
+      body.addColorStop(0, instrument.colors[0]);
+      body.addColorStop(.38, instrument.colors[1]);
+      body.addColorStop(1, instrument.colors[2]);
+      ctx.fillStyle = body;
+      ctx.beginPath();
+      ctx.moveTo(-25, -196);
+      ctx.quadraticCurveTo(-48, -244, -86, -224);
+      ctx.quadraticCurveTo(-117, -207, -101, -175);
+      ctx.bezierCurveTo(-150, -125, -135, -42, -76, -8);
+      ctx.quadraticCurveTo(-18, 30, 38, -7);
+      ctx.bezierCurveTo(96, -46, 91, -124, 54, -166);
+      ctx.quadraticCurveTo(72, -202, 39, -222);
+      ctx.quadraticCurveTo(7, -239, 7, -195);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#fff4d1";
+      ctx.lineWidth = 7;
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(69,49,82,.78)";
+      ctx.beginPath();
+      ctx.moveTo(-20, -174);
+      ctx.quadraticCurveTo(-77, -196, -86, -151);
+      ctx.quadraticCurveTo(-95, -108, -52, -92);
+      ctx.quadraticCurveTo(-6, -78, 4, -120);
+      ctx.quadraticCurveTo(14, -153, -20, -174);
+      ctx.fill();
+      ctx.fillStyle = "#f9e9cf";
+      ctx.beginPath();
+      ctx.roundRect(-31, -143, 57, 14, 5);
+      ctx.roundRect(-28, -99, 53, 14, 5);
+      ctx.fill();
+      ctx.fillStyle = "#513a59";
+      ctx.beginPath();
+      ctx.roundRect(-20, -45, 54, 13, 4);
       ctx.fill();
       ctx.fillStyle = "#ffd66b";
       ctx.beginPath();
-      ctx.roundRect(cx + 204, base - 141, 22, 42, 7);
+      ctx.arc(48, -67, 8, 0, Math.PI * 2);
+      ctx.arc(58, -91, 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "#fff1bd";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let string = 0; string < stringCount; string++) {
+        const x = stringX(string);
+        ctx.moveTo(x, -535);
+        ctx.lineTo(x, -21);
+      }
+      ctx.stroke();
+      ctx.fillStyle = "#fff1bd";
+      ctx.font = "bold 28px Arial";
+      ctx.textAlign = "center";
+      ctx.fillText("♪", -38, -53);
+      ctx.restore();
+    }
+
+    function drawShooterKeyboard(cx, base) {
+      ctx.save();
+      ctx.translate(cx + 88, base + 8);
+      ctx.rotate(-.08);
+      ctx.scale(.78, .78);
+      const caseFill = ctx.createLinearGradient(0, -112, 260, 0);
+      caseFill.addColorStop(0, "#826db6");
+      caseFill.addColorStop(.55, "#4a405f");
+      caseFill.addColorStop(1, "#ff70a6");
+      ctx.fillStyle = caseFill;
+      ctx.beginPath();
+      ctx.roundRect(0, -112, 270, 112, 14);
+      ctx.fill();
+      ctx.strokeStyle = "#fff1bd";
+      ctx.lineWidth = 5;
+      ctx.stroke();
+
+      ctx.fillStyle = "#342c47";
+      ctx.beginPath();
+      ctx.roundRect(10, -101, 250, 22, 6);
       ctx.fill();
       ctx.fillStyle = "#8ee6e0";
-      ctx.fillRect(cx + 118, base - 129, 76, 8);
-      ctx.fillStyle = "#fff1bd";
       ctx.beginPath();
-      ctx.roundRect(cx + 18, base - 176, 48, 18, 7);
+      ctx.arc(24, -90, 5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#ff70a6";
+      ctx.fillStyle = "#ffcf70";
       ctx.beginPath();
-      ctx.arc(cx + 58, base - 116, 15, 0, Math.PI * 2);
+      ctx.arc(42, -90, 5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#fff2cf";
-      ctx.beginPath();
-      ctx.moveTo(cx + 28, base - 80);
-      ctx.lineTo(cx + 62, base - 80);
-      ctx.lineTo(cx + 76, base - 22);
-      ctx.lineTo(cx + 57, base - 4);
-      ctx.lineTo(cx + 26, base - 18);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = "#e89fbd";
-      ctx.beginPath();
-      ctx.roundRect(cx + 6, base - 45, 70, 32, 13);
-      ctx.fill();
-      ctx.strokeStyle = "rgba(255,255,255,.85)";
-      ctx.lineWidth = 3;
-      ctx.stroke();
+      ctx.fillStyle = "#f7e8d1";
+      ctx.font = "bold 13px Microsoft YaHei";
+      ctx.textAlign = "right";
+      ctx.fillText("♪ LIVE", 250, -86);
+
+      const keyStart = 12, keyY = -73, keyWidth = 14.4, keyHeight = 61;
+      for (let key = 0; key < 16; key++) {
+        ctx.fillStyle = "#fffaf0";
+        ctx.strokeStyle = "#8f789f";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(keyStart + key * keyWidth, keyY, keyWidth - 1, keyHeight, 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      [0, 1, 3, 4, 5, 7, 8, 10, 11, 12, 14].forEach(key => {
+        ctx.fillStyle = "#382d48";
+        ctx.beginPath();
+        ctx.roundRect(keyStart + key * keyWidth + 8, keyY, 8, 36, 2);
+        ctx.fill();
+      });
       ctx.restore();
     }
 
@@ -1938,6 +2147,9 @@
       const wins = newMatch || !shooterState
         ? Number(localStorage.getItem("popipaShooterWins")) || 0
         : shooterState.wins;
+      shooterCurrentMap = shooterMaps.find(map => map.id === mapSelect.value) || shooterMaps[0];
+      shooterMap = shooterCurrentMap.layout;
+      shooterSites = shooterCurrentMap.sites;
       const role = round % 2 === 1 ? "attack" : "defend";
       const site = shooterSites[Math.floor(Math.random() * shooterSites.length)];
       const starts = role === "attack"
@@ -1945,6 +2157,7 @@
         : [{x:1.5,y:2.5},{x:1.5,y:5.5},{x:1.5,y:9.5}];
       shooterState = {
         round, wins, role, site,
+        instrument:selectedShooterInstrument,
         player:{
           x:role === "attack" ? 1.5 : 10.5,
           y:role === "attack" ? 1.5 : 10.5,
@@ -1973,8 +2186,8 @@
         defuseProgress:0,
         enemyDefuseProgress:0,
         kills:0,
-        ammo:12,
-        reserve:48,
+        ammo:selectedShooterInstrument.capacity,
+        reserve:selectedShooterInstrument.capacity * 4,
         reloadTimer:0,
         shotCooldown:0,
         hitFlash:0,
@@ -1986,6 +2199,7 @@
       shooterCrouchButton.textContent = "蹲下";
       paused = false;
       running = true;
+      document.body.classList.remove("shooter-setup");
       overlay.classList.add("hidden");
       startBtn.textContent = "开始演出";
       pauseBtn.textContent = "Ⅱ";
@@ -2009,11 +2223,11 @@
       levelEl.textContent = shooterState.round;
       bestScoreEl.textContent = shooterState.wins;
       if (shooterState.bomb.planted) {
-        effectStatusEl.textContent = `节拍装置已启动 · ${shooterState.ammo}/${shooterState.reserve} 发`;
+        effectStatusEl.textContent = `${shooterState.instrument.name} · 节拍装置已启动 · 音符 ${shooterState.ammo}/${shooterState.reserve}`;
       } else if (shooterState.role === "attack") {
-        effectStatusEl.textContent = `进攻方：前往 ${shooterState.site.name} 并按住 E 安放 · ${shooterState.ammo}/${shooterState.reserve} 发`;
+        effectStatusEl.textContent = `${shooterState.instrument.name} · 进攻方：前往 ${shooterState.site.name} 并按住 E 安放 · 音符 ${shooterState.ammo}/${shooterState.reserve}`;
       } else {
-        effectStatusEl.textContent = `防守方：阻止对手安放并拆除装置 · ${shooterState.ammo}/${shooterState.reserve} 发`;
+        effectStatusEl.textContent = `${shooterState.instrument.name} · 防守方：阻止对手安放并拆除装置 · 音符 ${shooterState.ammo}/${shooterState.reserve}`;
       }
     }
 
@@ -2042,6 +2256,7 @@
       titleEl.textContent = won ? "回合胜利！" : "回合结束";
       messageEl.textContent = `第 ${shooterState.round} 回合 · ${reason}`;
       startBtn.textContent = "下一回合";
+      document.body.classList.add("shooter-setup");
       overlay.classList.remove("hidden");
       showToast(won ? "本回合拿下！" : "本回合失利，再试一次。", won ? "reward" : "event");
     }
@@ -2106,20 +2321,20 @@
 
     function reloadShooter() {
       if (!running || !shooterState || shooterState.reloadTimer > 0 ||
-          shooterState.ammo >= 12 || shooterState.reserve <= 0) return;
+          shooterState.ammo >= shooterState.instrument.capacity || shooterState.reserve <= 0) return;
       shooterState.reloadTimer = .9;
-      showToast("节拍脉冲枪换弹中…", "mission");
+      showToast("乐器正在补充音符…", "mission");
     }
 
     function fireShooter() {
       if (!running || paused || !shooterState || shooterState.shotCooldown > 0 ||
           shooterState.reloadTimer > 0) return;
       if (shooterState.ammo <= 0) {
-        showToast("弹匣空了，按 R 换弹", "event");
+        showToast("音符用完了，按 R 补充", "event");
         return;
       }
       shooterState.ammo -= 1;
-      shooterState.shotCooldown = .28;
+      shooterState.shotCooldown = shooterState.instrument.cooldown;
       shooterState.muzzleFlash = .12;
       const player = shooterState.player;
       const target = shooterState.enemies
@@ -2129,16 +2344,16 @@
           distance:shooterDistance(player, enemy),
           angle:Math.abs(normalizeAngle(Math.atan2(enemy.y - player.y, enemy.x - player.x) - player.angle))
         }))
-        .filter(item => item.distance < 10 && item.angle < .11 &&
+        .filter(item => item.distance < shooterState.instrument.range && item.angle < shooterState.instrument.accuracy &&
           shooterHasLineOfSight(player, item.enemy))
         .sort((a, b) => a.distance - b.distance)[0];
       if (target) {
-        target.enemy.hp -= 40;
+        target.enemy.hp -= shooterState.instrument.damage;
         shooterState.hitMarker = .2;
         if (target.enemy.hp <= 0) {
           target.enemy.alive = false;
           shooterState.kills += 1;
-          showToast(`${target.enemy.name} 被能量脉冲击退`, "reward");
+          showToast(`${target.enemy.name} 被音符震退`, "reward");
         }
         updateShooterScoreboard();
       }
@@ -2158,10 +2373,10 @@
       if (s.reloadTimer > 0) {
         s.reloadTimer -= dt;
         if (s.reloadTimer <= 0) {
-          const loaded = Math.min(12 - s.ammo, s.reserve);
+          const loaded = Math.min(s.instrument.capacity - s.ammo, s.reserve);
           s.ammo += loaded;
           s.reserve -= loaded;
-          showToast("换弹完成", "mission");
+          showToast("音符补充完成", "mission");
         }
       }
 
@@ -2278,7 +2493,7 @@
       if (gameModeSelect.value === "shooter") {
         document.body.classList.add("shooter-setup");
         titleEl.textContent = "Tactical LIVE";
-        messageEl.textContent = "选择竞技地图后开始：进攻方安放节拍装置，防守方阻止或拆除。Space 跳跃，C 蹲伏。";
+        messageEl.textContent = "先选地图和乐器，再开始攻防；每回合结束都能重新选择。Space 跳跃，C 蹲伏。";
         startBtn.textContent = shooterState && shooterState.roundComplete && gameMode === "shooter" ? "下一回合" : "开始对战";
       } else {
         document.body.classList.remove("shooter-setup");
@@ -2403,6 +2618,9 @@
     });
 
     gameModeSelect.addEventListener("change", updateModePreview);
+    document.querySelectorAll("[data-instrument-select]").forEach(button => {
+      button.addEventListener("click", () => selectShooterInstrument(button.dataset.instrumentSelect));
+    });
     shooterPauseBtn.addEventListener("click", togglePause);
     canvas.addEventListener("mousemove", event => {
       if (gameMode !== "shooter" || !running || paused || !shooterState) return;
