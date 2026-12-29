@@ -240,6 +240,83 @@
       letter-spacing: 1px;
       text-align: center;
     }
+    .challenge-board {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      gap: 10px;
+      margin: 0 4px 12px;
+    }
+    .challenge-card {
+      min-width: 0;
+      padding: 10px 13px;
+      border: 2px solid rgba(255,255,255,.95);
+      border-radius: 16px;
+      background: rgba(255,255,255,.76);
+      box-shadow: 0 4px 0 rgba(74,49,88,.08);
+    }
+    .challenge-card strong {
+      display: block;
+      overflow: hidden;
+      color: #69477f;
+      font-size: 14px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .challenge-card small {
+      display: block;
+      margin-top: 4px;
+      color: #896f94;
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .challenge-caption {
+      margin-bottom: 4px;
+      color: #b2789c;
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 1.5px;
+    }
+    .challenge-track {
+      height: 7px;
+      margin-top: 7px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: #f3e7f2;
+    }
+    .challenge-fill {
+      width: 0;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, #ff70a6, #ffd66b);
+      transition: width .2s ease;
+    }
+    .stage-event-card strong { color: #a45b83; }
+    .game-toast {
+      position: absolute;
+      z-index: 3;
+      top: 22px;
+      left: 50%;
+      width: min(88%, 440px);
+      padding: 11px 16px;
+      border: 2px solid rgba(255,255,255,.96);
+      border-radius: 999px;
+      color: #684879;
+      background: rgba(255,255,255,.94);
+      box-shadow: 0 6px 20px rgba(74,49,88,.18);
+      font-size: 14px;
+      font-weight: 900;
+      text-align: center;
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, -10px);
+      transition: opacity .2s ease, transform .2s ease;
+    }
+    .game-toast.visible {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+    .game-toast[data-tone="event"] { color: #a45b83; }
+    .game-toast[data-tone="reward"] { color: #9a6b0b; }
     .setup-settings select {
       max-width: 62%;
       padding: 7px 10px;
@@ -521,6 +598,12 @@
       .rival-score { padding: 5px 8px; font-size: 12px; }
       .music-player { gap: 7px; padding: 8px; }
       .music-status { flex-basis: 100%; text-align: center; }
+      .challenge-board { gap: 7px; margin-right: 0; margin-left: 0; }
+      .challenge-card { padding: 8px 9px; }
+      .challenge-card strong { font-size: 12px; }
+    }
+    @media (max-width: 380px) {
+      .challenge-board { grid-template-columns: 1fr; }
     }
     @media (prefers-reduced-motion: reduce) {
       canvas { animation: none; }
@@ -551,12 +634,29 @@
       <div class="effect-status" id="effectStatus" aria-live="polite"></div>
     </header>
 
+    <section class="challenge-board" aria-label="本局任务与舞台事件">
+      <div class="challenge-card">
+        <div class="challenge-caption">本场任务</div>
+        <strong id="missionTitle">准备抽取任务…</strong>
+        <div class="challenge-track" role="progressbar" aria-label="任务进度" aria-valuemin="0" aria-valuemax="100">
+          <div class="challenge-fill" id="missionFill"></div>
+        </div>
+        <small id="missionProgress">完成任务可获得奖励分</small>
+      </div>
+      <div class="challenge-card stage-event-card">
+        <div class="challenge-caption">舞台事件</div>
+        <strong id="stageEventTitle">开场后随机触发</strong>
+        <small id="stageEventTimer">准备就绪</small>
+      </div>
+    </section>
+
     <div class="game-shell">
       <canvas id="game" width="720" height="720" aria-label="贪吃蛇游戏"></canvas>
+      <div class="game-toast" id="gameToast" role="status" aria-live="polite"></div>
       <div class="overlay" id="overlay">
         <div class="card">
           <h2 id="title">LIVE 即将开场！</h2>
-          <p id="message">♪ +10 · ★ +50 · ✦ 冻结对手 5 秒 · 对手全退场获胜</p>
+          <p id="message">完成随机任务拿奖励分；舞台事件会改变局势。✦ 冻结 · ◇ 护盾 · ♛ 狂热双倍分</p>
           <div class="setup-settings">
             <label for="difficulty">演出难度</label>
             <select id="difficulty">
@@ -599,6 +699,12 @@
     const comboEl = document.getElementById("combo");
     const levelEl = document.getElementById("level");
     const bestScoreEl = document.getElementById("bestScore");
+    const missionTitleEl = document.getElementById("missionTitle");
+    const missionFillEl = document.getElementById("missionFill");
+    const missionProgressEl = document.getElementById("missionProgress");
+    const stageEventTitleEl = document.getElementById("stageEventTitle");
+    const stageEventTimerEl = document.getElementById("stageEventTimer");
+    const gameToastEl = document.getElementById("gameToast");
     const difficultySelect = document.getElementById("difficulty");
     const effectStatusEl = document.getElementById("effectStatus");
     const musicFileInput = document.getElementById("musicFile");
@@ -657,13 +763,30 @@
       normal: {tickMs:150, rivalEvery:3},
       hard: {tickMs:115, rivalEvery:2}
     };
+    const missionOptions = [
+      {type:"notes", title:"收集 5 份乐谱", target:5, reward:60},
+      {type:"combo", title:"打出 x6 连击", target:6, reward:80},
+      {type:"star", title:"抢到 1 颗闪耀星", target:1, reward:100}
+    ];
+    const powerOptions = [
+      {type:"freeze", symbol:"✦", color:"#5fcfff"},
+      {type:"shield", symbol:"◇", color:"#73c887"},
+      {type:"fever", symbol:"♛", color:"#ff70a6"}
+    ];
     let bestScore = Number(localStorage.getItem("popipaBestScore")) || 0;
     let currentDifficulty = "easy";
     let level = 1;
     let snake, rivals, food, direction, nextDirection, score, combo, timer, running, paused, rivalSlowTicks;
+    let mission, shieldCharges, feverTicks, stageEvent, stageEventTicks, stageEventCooldown;
+    let missionNotice = "", missionNoticeTicks = 0;
+    let toastQueue = [], toastTimer = null;
     let particles = [];
 
     function reset() {
+      toastQueue = [];
+      clearTimeout(toastTimer);
+      toastTimer = null;
+      gameToastEl.classList.remove("visible");
       snake = [{x: 10, y: 10}, {x: 9, y: 10}, {x: 8, y: 10}];
       rivals = rivalTeams.map(team => ({
         ...team,
@@ -681,7 +804,17 @@
       particles = [];
       paused = false;
       rivalSlowTicks = 0;
+      shieldCharges = 0;
+      feverTicks = 0;
+      stageEvent = null;
+      stageEventTicks = 0;
+      stageEventCooldown = ticksForSeconds(12);
+      missionNotice = "";
+      missionNoticeTicks = 0;
+      mission = null;
+      chooseMission();
       effectStatusEl.textContent = "";
+      updateChallengeBoard();
       placeFood();
       updateStats();
       updateRivalScores();
@@ -691,15 +824,111 @@
     function placeFood() {
       const occupied = snake.concat(...rivals.filter(rival => rival.active).map(rival => rival.body));
       const roll = Math.random();
+      const power = roll >= .2 && roll < .32;
+      const powerOption = power ? powerOptions[Math.floor(Math.random() * powerOptions.length)] : null;
       do {
         food = {
           x: Math.floor(Math.random() * size),
           y: Math.floor(Math.random() * size),
           hue: Math.floor(Math.random() * 4),
           bonus: roll < .2,
-          power: roll >= .2 && roll < .32
+          power,
+          powerType: powerOption ? powerOption.type : null
         };
       } while (occupied.some(part => part.x === food.x && part.y === food.y));
+    }
+
+    function ticksForSeconds(seconds) {
+      return Math.ceil(seconds * 1000 / difficultyModes[currentDifficulty].tickMs);
+    }
+
+    function chooseMission() {
+      const available = missionOptions.filter(option => !mission || option.type !== mission.type);
+      const choice = available[Math.floor(Math.random() * available.length)];
+      mission = {...choice, progress:0};
+      updateChallengeBoard();
+    }
+
+    function progressMission(collectedFood) {
+      if (mission.type === "notes") mission.progress += 1;
+      if (mission.type === "combo") mission.progress = Math.max(mission.progress, combo);
+      if (mission.type === "star" && collectedFood.bonus) mission.progress += 1;
+      if (mission.progress >= mission.target) {
+        const finishedMission = mission;
+        score += mission.reward;
+        missionNotice = `任务完成 +${mission.reward} 分`;
+        missionNoticeTicks = ticksForSeconds(3);
+        showToast(`任务完成：${finishedMission.title}，奖励 +${finishedMission.reward} 分`, "reward");
+        chooseMission();
+        showToast(`新任务：${mission.title}`, "mission");
+      }
+      updateChallengeBoard();
+    }
+
+    function startStageEvent() {
+      const events = [
+        {type:"spotlight", title:"聚光灯：拾取得分翻倍"},
+        {type:"rivalRush", title:"竞速副歌：对手加速"}
+      ];
+      stageEvent = events[Math.floor(Math.random() * events.length)];
+      stageEventTicks = ticksForSeconds(7);
+      showToast(`舞台事件：${stageEvent.title}`, "event");
+    }
+
+    function advanceStageEvent() {
+      if (stageEvent) {
+        stageEventTicks -= 1;
+        if (stageEventTicks <= 0) {
+          const finishedEvent = stageEvent;
+          stageEvent = null;
+          stageEventCooldown = ticksForSeconds(12);
+          showToast(`舞台事件结束：${finishedEvent.title}`, "event");
+        }
+      } else {
+        stageEventCooldown -= 1;
+        if (stageEventCooldown <= 0) startStageEvent();
+      }
+      updateChallengeBoard();
+    }
+
+    function updateChallengeBoard() {
+      if (mission) {
+        const progress = Math.min(mission.progress, mission.target);
+        missionTitleEl.textContent = mission.title;
+        missionProgressEl.textContent = `${progress} / ${mission.target} · 奖励 ${mission.reward} 分`;
+        missionFillEl.style.width = `${Math.round(progress / mission.target * 100)}%`;
+        missionFillEl.parentElement.setAttribute("aria-valuenow", String(Math.round(progress / mission.target * 100)));
+      }
+      if (stageEvent) {
+        stageEventTitleEl.textContent = stageEvent.title;
+        stageEventTimerEl.textContent = `剩余 ${Math.ceil(stageEventTicks * difficultyModes[currentDifficulty].tickMs / 1000)} 秒`;
+      } else {
+        stageEventTitleEl.textContent = "下一场随机事件";
+        stageEventTimerEl.textContent = stageEventCooldown > 0
+          ? `约 ${Math.ceil(stageEventCooldown * difficultyModes[currentDifficulty].tickMs / 1000)} 秒后触发`
+          : "即将触发";
+      }
+    }
+
+    function showToast(message, tone = "mission") {
+      toastQueue.push({message, tone});
+      if (toastTimer) return;
+      displayNextToast();
+    }
+
+    function displayNextToast() {
+      const toast = toastQueue.shift();
+      if (!toast) {
+        toastTimer = null;
+        return;
+      }
+      gameToastEl.textContent = toast.message;
+      gameToastEl.dataset.tone = toast.tone;
+      gameToastEl.classList.add("visible");
+      toastTimer = setTimeout(() => {
+        gameToastEl.classList.remove("visible");
+        toastTimer = setTimeout(displayNextToast, 250);
+      }, 2200);
     }
 
     function updateStats() {
@@ -773,15 +1002,17 @@
       ctx.strokeRect(2, 2, canvas.width - 4, canvas.height - 4);
 
       const colors = ["#ff70a6", "#67c9ff", "#ffd66b", "#9b86e5"];
+      const powerOption = powerOptions.find(option => option.type === food.powerType);
+      const foodColor = food.power ? powerOption.color : food.bonus ? "#ffd66b" : colors[food.hue];
       ctx.save();
       ctx.translate(food.x * cell + cell / 2, food.y * cell + cell / 2);
-      ctx.shadowColor = food.power ? "#5fcfff" : food.bonus ? "#ffd66b" : colors[food.hue];
+      ctx.shadowColor = foodColor;
       ctx.shadowBlur = food.bonus || food.power ? 22 : 14;
-      ctx.fillStyle = food.power ? "#5fcfff" : food.bonus ? "#ffd66b" : colors[food.hue];
+      ctx.fillStyle = foodColor;
       ctx.font = food.bonus || food.power ? "bold 30px Arial" : "bold 24px Arial";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(food.power ? "✦" : food.bonus ? "★" : ["♪", "♫", "♬"][food.hue % 3], 0, 1);
+      ctx.fillText(food.power ? powerOption.symbol : food.bonus ? "★" : ["♪", "♫", "♬"][food.hue % 3], 0, 1);
       ctx.restore();
 
       snake.forEach((part, index) => {
@@ -856,26 +1087,59 @@
       if (!running || paused) return;
       direction = nextDirection;
       const head = snake[0];
-      const next = {
+      let next = {
         x: (head.x + direction.x + size) % size,
         y: (head.y + direction.y + size) % size
       };
 
-      if (snake.some(part => part.x === next.x && part.y === next.y) ||
-          rivals.some(rival => rival.active && rival.body.some(part => part.x === next.x && part.y === next.y))) {
-        endGame(false);
-        return;
+      const isBlocked = point =>
+        snake.some(part => part.x === point.x && part.y === point.y) ||
+        rivals.some(rival => rival.active && rival.body.some(part => part.x === point.x && part.y === point.y));
+      if (isBlocked(next)) {
+        if (shieldCharges > 0) {
+          const escapeDirections = [
+            {x:direction.y, y:-direction.x},
+            {x:-direction.y, y:direction.x}
+          ].map(dir => ({
+            dir,
+            point:{x:(head.x + dir.x + size) % size, y:(head.y + dir.y + size) % size}
+          })).filter(option => !isBlocked(option.point));
+          if (!escapeDirections.length) {
+            endGame(false);
+            return;
+          }
+          const escape = escapeDirections[Math.floor(Math.random() * escapeDirections.length)];
+          shieldCharges = 0;
+          direction = escape.dir;
+          nextDirection = escape.dir;
+          next = escape.point;
+          missionNotice = "护盾触发：紧急转向";
+          missionNoticeTicks = ticksForSeconds(2);
+        } else {
+          endGame(false);
+          return;
+        }
       }
 
       snake.unshift(next);
       if (next.x === food.x && next.y === food.y) {
         const collectedFood = food;
-        score += (collectedFood.bonus ? 50 : 10) * combo;
+        const multiplier = feverTicks > 0 || (stageEvent && stageEvent.type === "spotlight") ? 2 : 1;
+        const eventBonus = stageEvent && stageEvent.type === "rivalRush" ? 10 : 0;
+        score += (collectedFood.bonus ? 50 : 10) * combo * multiplier + eventBonus;
         combo = Math.min(combo + 1, 9);
         playEatSound();
-        if (collectedFood.power) {
+        if (collectedFood.powerType === "freeze") {
           rivalSlowTicks = Math.ceil(5000 / difficultyModes[currentDifficulty].tickMs);
+          showToast("✦ 冻结对手 5 秒", "mission");
+        } else if (collectedFood.powerType === "shield") {
+          shieldCharges = 1;
+          showToast("◇ 护盾就绪：可自动躲过一次碰撞", "mission");
+        } else if (collectedFood.powerType === "fever") {
+          feverTicks = ticksForSeconds(8);
+          showToast("♛ 狂热开启：8 秒双倍得分", "reward");
         }
+        progressMission(collectedFood);
         burst(food.x * cell + cell / 2, food.y * cell + cell / 2);
         placeFood();
         updateStats();
@@ -886,17 +1150,31 @@
       }
       if (rivalSlowTicks > 0) {
         rivalSlowTicks -= 1;
-        effectStatusEl.textContent = `✦ 对手停滞 ${Math.ceil(rivalSlowTicks * difficultyModes[currentDifficulty].tickMs / 1000)} 秒`;
       } else {
-        effectStatusEl.textContent = "";
         rivals.forEach(rival => {
           if (!rival.active) return;
           rival.moves += 1;
           const pace = Math.max(2, difficultyModes[currentDifficulty].rivalEvery + rival.pace);
-          if (rival.moves % pace === 0) moveRival(rival);
+          const adjustedPace = stageEvent && stageEvent.type === "rivalRush" ? Math.max(1, pace - 1) : pace;
+          if (rival.moves % adjustedPace === 0) moveRival(rival);
         });
       }
+      if (feverTicks > 0) feverTicks -= 1;
+      advanceStageEvent();
+      updateEffectStatus();
       draw();
+    }
+
+    function updateEffectStatus() {
+      const statuses = [];
+      if (missionNoticeTicks > 0) {
+        statuses.push(missionNotice);
+        missionNoticeTicks -= 1;
+      }
+      if (shieldCharges > 0) statuses.push("◇ 护盾已就绪");
+      if (feverTicks > 0) statuses.push(`♛ 狂热双倍分 ${Math.ceil(feverTicks * difficultyModes[currentDifficulty].tickMs / 1000)} 秒`);
+      if (rivalSlowTicks > 0) statuses.push(`✦ 对手停滞 ${Math.ceil(rivalSlowTicks * difficultyModes[currentDifficulty].tickMs / 1000)} 秒`);
+      effectStatusEl.textContent = statuses.join(" · ");
     }
 
     function moveRival(rival) {
@@ -973,6 +1251,7 @@
       clearInterval(timer);
       pauseBtn.textContent = "Ⅱ";
       timer = setInterval(tick, difficultyModes[currentDifficulty].tickMs);
+      showToast(`本场任务：${mission.title}`, "mission");
     }
 
     function startOrResume() {
