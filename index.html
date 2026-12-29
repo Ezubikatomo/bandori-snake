@@ -1,0 +1,1125 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Live Snake! 偶像乐队贪吃蛇</title>
+  <style>
+    :root {
+      --ink: #4a3158;
+      --pink: #ff70a6;
+      --pink-2: #ffacd1;
+      --blue: #67c9ff;
+      --yellow: #ffd66b;
+      --cream: #fffafd;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      overflow-x: hidden;
+      color: var(--ink);
+      font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 15% 15%, rgba(255,255,255,.9) 0 3%, transparent 3.2%),
+        radial-gradient(circle at 85% 25%, rgba(255,255,255,.75) 0 2%, transparent 2.2%),
+        linear-gradient(135deg, #ffe7f1, #e6f5ff 55%, #fff5c9);
+    }
+    .stage {
+      position: relative;
+      width: min(96vw, 920px);
+      padding: 18px;
+    }
+    .banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 0 4px 12px;
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(24px, 5vw, 42px);
+      line-height: 1;
+      letter-spacing: 2px;
+      text-shadow: 3px 3px 0 white;
+      transform: rotate(-1deg);
+    }
+    h1 span { color: var(--pink); }
+    .popipa {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex: 0 0 auto;
+      padding: 6px 9px;
+      border: 3px solid white;
+      border-radius: 999px;
+      background: rgba(255,255,255,.82);
+      box-shadow: 0 5px 0 rgba(74,49,88,.12);
+    }
+    .team-summary {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      min-width: 0;
+    }
+    .popipa-face {
+      width: 28px;
+      height: 28px;
+      display: grid;
+      place-items: center;
+      border: 2px solid #fff;
+      border-radius: 50%;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 900;
+      box-shadow: 0 2px 5px rgba(74,49,88,.12);
+    }
+    .popipa-face:nth-child(1) { background: #ef4d52; }
+    .popipa-face:nth-child(2) { background: #6b6bca; }
+    .popipa-face:nth-child(3) { background: #ef9bb7; }
+    .popipa-face:nth-child(4) { background: #55bda2; }
+    .popipa-face:nth-child(5) { background: #e8af43; }
+    .popipa-kasumi {
+      width: 34px;
+      height: 34px;
+      object-fit: cover;
+      object-position: 50% 38%;
+      border: 2px solid #fff;
+      border-radius: 50%;
+      background: #ef4d52;
+    }
+    .popipa-tae {
+      width: 34px;
+      height: 34px;
+      object-fit: cover;
+      object-position: 50% 38%;
+      border: 2px solid #fff;
+      border-radius: 50%;
+      background: #6b6bca;
+    }
+    .popipa-rimi {
+      width: 34px;
+      height: 34px;
+      object-fit: cover;
+      object-position: 50% 38%;
+      border: 2px solid #fff;
+      border-radius: 50%;
+      background: #ef9bb7;
+    }
+    .popipa-saaya {
+      width: 34px;
+      height: 34px;
+      object-fit: cover;
+      object-position: 50% 38%;
+      border: 2px solid #fff;
+      border-radius: 50%;
+      background: #55bda2;
+    }
+    .popipa-arisa {
+      width: 34px;
+      height: 34px;
+      object-fit: cover;
+      object-position: 50% 38%;
+      border: 2px solid #fff;
+      border-radius: 50%;
+      background: #e8af43;
+    }
+    .idol {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 172px;
+      padding: 6px 10px 6px 7px;
+      border: 3px solid white;
+      border-radius: 999px;
+      background: rgba(255,255,255,.82);
+      box-shadow: 0 5px 0 rgba(74,49,88,.12);
+    }
+    .idol-avatar {
+      position: relative;
+      width: 46px;
+      height: 46px;
+      flex: 0 0 46px;
+      border: 3px solid #fff;
+      border-radius: 50%;
+      overflow: hidden;
+      background: linear-gradient(145deg, #ffe7ef 45%, #ffc0da);
+      box-shadow: 0 3px 8px rgba(232,95,154,.22);
+    }
+    .idol-avatar::before {
+      content: "";
+      position: absolute;
+      left: 8px;
+      top: 9px;
+      width: 27px;
+      height: 31px;
+      border-radius: 46% 46% 48% 48%;
+      background: #fff5ee;
+      box-shadow: inset 0 7px 0 #ffb4c8;
+    }
+    .idol-avatar::after {
+      content: "";
+      position: absolute;
+      left: 11px;
+      bottom: 8px;
+      width: 21px;
+      height: 3px;
+      border-radius: 50%;
+      background: #ef7da5;
+    }
+    .idol-ribbon {
+      position: absolute;
+      z-index: 2;
+      right: 3px;
+      top: 4px;
+      width: 14px;
+      height: 10px;
+      border: 3px solid #ff70a6;
+      border-radius: 70% 20% 70% 20%;
+      transform: rotate(20deg);
+      background: #fff;
+    }
+    .idol-copy {
+      line-height: 1.08;
+    }
+    .idol-copy small {
+      display: block;
+      color: #a67598;
+      font-size: 10px;
+      letter-spacing: 1px;
+    }
+    .idol-copy strong {
+      display: block;
+      margin-top: 3px;
+      font-size: 15px;
+      white-space: nowrap;
+    }
+    .stats {
+      display: flex;
+      gap: 8px;
+      flex: 0 0 auto;
+    }
+    .stat {
+      min-width: 82px;
+      padding: 7px 10px 6px;
+      border: 3px solid white;
+      border-radius: 14px;
+      background: rgba(255,255,255,.82);
+      box-shadow: 0 5px 0 rgba(74,49,88,.12);
+      text-align: center;
+    }
+    .stat small {
+      display: block;
+      font-size: 11px;
+      letter-spacing: 2px;
+    }
+    .stat strong { font-size: 20px; }
+    .setup-settings {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 0 0 18px;
+      padding: 9px 12px;
+      border: 2px solid rgba(255,112,166,.2);
+      border-radius: 14px;
+      background: rgba(255,255,255,.72);
+      font-size: 14px;
+      font-weight: 800;
+    }
+    .effect-status {
+      min-height: 18px;
+      margin-top: 5px;
+      color: #8062ad;
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      text-align: center;
+    }
+    .setup-settings select {
+      max-width: 62%;
+      padding: 7px 10px;
+      border: 2px solid #f4c9dc;
+      border-radius: 10px;
+      color: var(--ink);
+      background: #fff;
+      font: inherit;
+    }
+    .rival-scores {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      width: 100%;
+      gap: 7px;
+      margin-top: 12px;
+    }
+    .rival-scores::before {
+      content: "对手乐团 · LIVE SCORE";
+      flex: 0 0 100%;
+      color: #806582;
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      text-align: center;
+    }
+    .rival-score {
+      padding: 6px 11px;
+      border: 2px solid white;
+      border-radius: 999px;
+      background: rgba(255,255,255,.82);
+      box-shadow: 0 3px 0 rgba(74,49,88,.1);
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .game-shell {
+      position: relative;
+      padding: 14px;
+      border: 6px solid rgba(255,255,255,.96);
+      border-radius: 32px;
+      background: rgba(255,255,255,.58);
+      box-shadow: 0 16px 38px rgba(121,79,139,.2), inset 0 0 0 1px rgba(255,112,166,.12);
+    }
+    canvas {
+      width: 100%;
+      height: auto;
+      aspect-ratio: 1;
+      display: block;
+      border-radius: 18px;
+      background-color: #fffafe;
+      background-image:
+        radial-gradient(ellipse, rgba(255,151,195,.38), transparent 70%),
+        radial-gradient(ellipse, rgba(111,194,255,.34), transparent 72%),
+        radial-gradient(ellipse, rgba(255,219,127,.3), transparent 72%),
+        linear-gradient(130deg, #fff5fa, #eef5ff, #fff8df, #f7efff, #effcff);
+      background-size: 78% 66%, 72% 74%, 68% 66%, 320% 320%;
+      background-position: 0% 10%, 100% 90%, 60% 100%, 0% 50%;
+      background-repeat: no-repeat;
+      animation: stage-lights-drift 18s ease-in-out infinite alternate;
+      box-shadow: inset 0 0 24px rgba(125,94,152,.06);
+      touch-action: none;
+    }
+    canvas[data-difficulty="normal"] {
+      background-image:
+        radial-gradient(ellipse, rgba(142,129,223,.36), transparent 70%),
+        radial-gradient(ellipse, rgba(88,201,216,.3), transparent 72%),
+        radial-gradient(ellipse, rgba(255,221,142,.25), transparent 72%),
+        linear-gradient(130deg, #f8f2ff, #edf9ff, #fff5e6, #f1f0ff, #ecfffb);
+    }
+    canvas[data-difficulty="hard"] {
+      background-image:
+        radial-gradient(ellipse, rgba(222,107,162,.42), transparent 70%),
+        radial-gradient(ellipse, rgba(105,105,205,.36), transparent 72%),
+        radial-gradient(ellipse, rgba(255,152,125,.3), transparent 72%),
+        linear-gradient(130deg, #fff0f2, #eeeaff, #fff0e8, #f0eaff, #f3f5ff);
+    }
+    @keyframes stage-lights-drift {
+      0% { background-position: 0% 10%, 100% 90%, 60% 100%, 0% 50%; }
+      35% { background-position: 100% 55%, 10% 12%, 0% 45%, 100% 30%; }
+      70% { background-position: 42% 100%, 85% 0%, 100% 20%, 45% 100%; }
+      100% { background-position: 12% 35%, 0% 70%, 38% 0%, 0% 45%; }
+    }
+    .overlay {
+      position: absolute;
+      inset: 12px;
+      display: grid;
+      place-items: center;
+      border-radius: 18px;
+      background: rgba(255,250,253,.82);
+      backdrop-filter: blur(5px);
+      transition: opacity .18s;
+    }
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .card {
+      width: min(88%, 420px);
+      padding: 24px;
+      border: 4px solid white;
+      border-radius: 24px;
+      background: linear-gradient(145deg, #fff, #fff0f7);
+      box-shadow: 0 12px 0 rgba(255,112,166,.18);
+      text-align: center;
+    }
+    .card h2 {
+      margin: 0 0 8px;
+      color: var(--pink);
+      font-size: 28px;
+    }
+    .card p { margin: 8px 0 18px; }
+    button {
+      border: 0;
+      border-radius: 999px;
+      padding: 11px 22px;
+      color: white;
+      background: var(--pink);
+      box-shadow: 0 6px 0 #c94f80;
+      font: 800 16px "Microsoft YaHei", sans-serif;
+      cursor: pointer;
+      transition: transform .12s ease, box-shadow .12s ease, filter .12s ease;
+    }
+    button:hover { filter: brightness(1.05); transform: translateY(-1px); }
+    button:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #c94f80;
+    }
+    button:focus-visible {
+      outline: 3px solid #6f65b5;
+      outline-offset: 3px;
+    }
+    .controls {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .controls button {
+      min-width: 54px;
+      height: 54px;
+      padding: 0;
+      border: 3px solid white;
+      background: rgba(103,201,255,.9);
+      box-shadow: 0 5px 0 #4e9bc7;
+      font-size: 22px;
+    }
+    .controls .pause { background: rgba(255,214,107,.95); box-shadow: 0 5px 0 #ca9e3d; }
+    .music-link {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: fit-content;
+      max-width: 100%;
+      margin: 12px auto 0;
+      padding: 8px 15px;
+      border: 2px solid white;
+      border-radius: 999px;
+      color: #735579;
+      background: rgba(255,255,255,.82);
+      box-shadow: 0 4px 0 rgba(121,79,139,.14);
+      font-size: 13px;
+      font-weight: 800;
+      text-align: center;
+      text-decoration: none;
+      transition: transform .12s ease, box-shadow .12s ease;
+    }
+    .music-link:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 0 rgba(121,79,139,.14);
+    }
+    .music-player {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      width: min(100%, 620px);
+      margin: 10px auto 0;
+      padding: 9px 12px;
+      border: 2px solid rgba(255,255,255,.95);
+      border-radius: 18px;
+      background: rgba(255,255,255,.72);
+      box-shadow: 0 5px 14px rgba(121,79,139,.1);
+    }
+    .music-picker,
+    .music-toggle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 36px;
+      padding: 7px 12px;
+      border: 0;
+      border-radius: 999px;
+      color: #fff;
+      background: #8c78c7;
+      box-shadow: 0 3px 0 #6e5ca8;
+      font: 800 13px "Microsoft YaHei", sans-serif;
+      cursor: pointer;
+    }
+    .music-toggle {
+      background: #ff70a6;
+      box-shadow: 0 3px 0 #c94f80;
+    }
+    .music-toggle:disabled {
+      cursor: not-allowed;
+      opacity: .48;
+      filter: grayscale(.25);
+    }
+    .music-picker:hover,
+    .music-toggle:not(:disabled):hover { filter: brightness(1.06); }
+    .music-file-input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0,0,0,0);
+      white-space: nowrap;
+      clip-path: inset(50%);
+    }
+    .music-file-input:focus-visible + .music-picker {
+      outline: 3px solid #6f65b5;
+      outline-offset: 3px;
+    }
+    .volume-control {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      color: #735579;
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 1px;
+    }
+    .volume-control input { width: 72px; accent-color: #ff70a6; }
+    .music-status {
+      flex: 1 1 150px;
+      min-width: 100px;
+      overflow: hidden;
+      color: #735579;
+      font-size: 12px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .note {
+      position: absolute;
+      z-index: -1;
+      color: var(--pink-2);
+      font-size: 38px;
+      opacity: .6;
+      animation: float 4s ease-in-out infinite;
+    }
+    .n1 { left: 1%; top: 18%; }
+    .n2 { right: 1%; bottom: 18%; animation-delay: -2s; }
+    @keyframes float {
+      50% { transform: translateY(-12px) rotate(8deg); }
+    }
+    @media (max-width: 780px) {
+      .banner {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+      }
+      .banner h1 { font-size: clamp(30px, 6vw, 42px); }
+      .team-summary { justify-content: space-between; }
+    }
+    @media (max-width: 560px) {
+      .stage { padding: 10px; }
+      .team-summary {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .popipa { justify-content: center; }
+      .stats { justify-content: center; }
+      .stat { flex: 1; min-width: 0; }
+      .game-shell { border-width: 4px; }
+      .controls { gap: 6px; }
+      .controls button { min-width: 48px; height: 48px; }
+      .rival-scores { gap: 6px; }
+      .rival-score { padding: 5px 8px; font-size: 12px; }
+      .music-player { gap: 7px; padding: 8px; }
+      .music-status { flex-basis: 100%; text-align: center; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      canvas { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="stage">
+    <div class="note n1">♪</div>
+    <div class="note n2">♫</div>
+    <header class="banner">
+      <h1><span>Poppin'</span>Party!</h1>
+      <div class="team-summary">
+        <div class="popipa" aria-label="Poppin'Party 元祖五人角色形象">
+          <img class="popipa-kasumi" src="kasumi.jpg" alt="户山香澄">
+          <img class="popipa-tae" src="tae.jpg" alt="花园多惠">
+          <img class="popipa-rimi" src="rimi.jpg" alt="牛込里美">
+          <img class="popipa-saaya" src="saaya.jpg" alt="山吹沙绫">
+          <img class="popipa-arisa" src="arisa.jpg" alt="市谷有咲">
+        </div>
+        <div class="stats">
+          <div class="stat"><small>SCORE</small><strong id="score">0</strong></div>
+          <div class="stat"><small>COMBO</small><strong id="combo">x1</strong></div>
+          <div class="stat"><small>LEVEL</small><strong id="level">1</strong></div>
+          <div class="stat"><small>BEST</small><strong id="bestScore">0</strong></div>
+        </div>
+      </div>
+      <div class="effect-status" id="effectStatus" aria-live="polite"></div>
+    </header>
+
+    <div class="game-shell">
+      <canvas id="game" width="720" height="720" aria-label="贪吃蛇游戏"></canvas>
+      <div class="overlay" id="overlay">
+        <div class="card">
+          <h2 id="title">LIVE 即将开场！</h2>
+          <p id="message">♪ +10 · ★ +50 · ✦ 冻结对手 5 秒 · 对手全退场获胜</p>
+          <div class="setup-settings">
+            <label for="difficulty">演出难度</label>
+            <select id="difficulty">
+              <option value="easy">休闲 · 慢速</option>
+              <option value="normal">普通</option>
+              <option value="hard">挑战</option>
+            </select>
+          </div>
+          <button id="start">开始演出</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls" aria-label="方向控制">
+      <button data-dir="left" aria-label="向左">←</button>
+      <button data-dir="up" aria-label="向上">↑</button>
+      <button data-dir="down" aria-label="向下">↓</button>
+      <button data-dir="right" aria-label="向右">→</button>
+      <button class="pause" id="pause" aria-label="暂停">Ⅱ</button>
+    </div>
+    <a class="music-link" href="https://qishui.douyin.com/s/i4rqJv4v/" target="_blank" rel="noopener noreferrer">
+      <span aria-hidden="true">♫</span>
+      <span>在汽水音乐播放《しゅわりん☆どり～みん》 ↗</span>
+    </a>
+    <div class="music-player" aria-label="本地背景音乐播放器">
+      <input class="music-file-input" id="musicFile" type="file" accept="audio/*" aria-label="选择本地音乐文件">
+      <label class="music-picker" for="musicFile">选择本地音乐</label>
+      <button class="music-toggle" id="musicToggle" type="button" disabled>▶ 播放</button>
+      <button class="music-toggle" id="eatSoundToggle" type="button" aria-pressed="true" title="关闭狮吼音效">🦁 狮吼开</button>
+      <label class="volume-control">VOL <input id="musicVolume" type="range" min="0" max="1" step="0.01" value="0.35" aria-label="音乐音量"></label>
+      <span class="music-status" id="musicStatus" aria-live="polite">选择你有权使用的音频文件</span>
+    </div>
+    <div class="rival-scores" id="rivalScores" aria-label="对手乐团得分"></div>
+  </main>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const scoreEl = document.getElementById("score");
+    const comboEl = document.getElementById("combo");
+    const levelEl = document.getElementById("level");
+    const bestScoreEl = document.getElementById("bestScore");
+    const difficultySelect = document.getElementById("difficulty");
+    const effectStatusEl = document.getElementById("effectStatus");
+    const musicFileInput = document.getElementById("musicFile");
+    const musicToggle = document.getElementById("musicToggle");
+    const musicVolume = document.getElementById("musicVolume");
+    const musicStatus = document.getElementById("musicStatus");
+    const eatSoundToggle = document.getElementById("eatSoundToggle");
+    const backgroundMusic = new Audio();
+    backgroundMusic.loop = true;
+    backgroundMusic.volume = Number(musicVolume.value);
+    const eatSound = new Audio("lion-roar.mp3");
+    eatSound.preload = "auto";
+    eatSound.volume = .65;
+    let eatSoundEnabled = true;
+    let musicObjectUrl = null;
+    const overlay = document.getElementById("overlay");
+    const titleEl = document.getElementById("title");
+    const messageEl = document.getElementById("message");
+    const startBtn = document.getElementById("start");
+    const pauseBtn = document.getElementById("pause");
+    const rivalScoresEl = document.getElementById("rivalScores");
+    const kasumiImage = new Image();
+    kasumiImage.src = "kasumi.jpg";
+    kasumiImage.onload = draw;
+    const taeImage = new Image();
+    taeImage.src = "tae.jpg";
+    taeImage.onload = draw;
+    const rimiImage = new Image();
+    rimiImage.src = "rimi.jpg";
+    rimiImage.onload = draw;
+    const saayaImage = new Image();
+    saayaImage.src = "saaya.jpg";
+    saayaImage.onload = draw;
+    const arisaImage = new Image();
+    arisaImage.src = "arisa.jpg";
+    arisaImage.onload = draw;
+    const rivalPortraits = ["rival-pastel.jpg", "rival-roselia.jpg", "rival-morfonica.jpg", "rival-afterglow.jpg", "rival-tomoe.jpg"]
+      .map(src => {
+        const image = new Image();
+        image.src = src;
+        image.onload = draw;
+        return image;
+      });
+
+    const size = 24;
+    const cell = canvas.width / size;
+    const rivalTeams = [
+      {name:"Pastel＊Palettes", mark:"P", color:"#e989b4", x:3, y:3, dx:1, image:rivalPortraits[0], precision:.72, pace:0},
+      {name:"Roselia", mark:"R", color:"#6871c8", x:20, y:3, dx:-1, image:rivalPortraits[1], precision:.96, pace:-1},
+      {name:"Morfonica", mark:"M", color:"#65a9c5", x:3, y:20, dx:1, image:rivalPortraits[2], precision:.88, pace:1},
+      {name:"RAISE A SUILEN", mark:"R", color:"#62626c", x:20, y:20, dx:-1, image:rivalPortraits[3], precision:.55, pace:-1},
+      {name:"Afterglow", mark:"A", color:"#e66a75", x:12, y:2, dx:1, image:rivalPortraits[4], precision:.68, pace:0}
+    ];
+    const difficultyModes = {
+      easy: {tickMs:190, rivalEvery:4},
+      normal: {tickMs:150, rivalEvery:3},
+      hard: {tickMs:115, rivalEvery:2}
+    };
+    let bestScore = Number(localStorage.getItem("popipaBestScore")) || 0;
+    let currentDifficulty = "easy";
+    let level = 1;
+    let snake, rivals, food, direction, nextDirection, score, combo, timer, running, paused, rivalSlowTicks;
+    let particles = [];
+
+    function reset() {
+      snake = [{x: 10, y: 10}, {x: 9, y: 10}, {x: 8, y: 10}];
+      rivals = rivalTeams.map(team => ({
+        ...team,
+        body: [{x:team.x, y:team.y}, {x:team.x-team.dx, y:team.y}, {x:team.x-team.dx*2, y:team.y}],
+        direction: {x:team.dx, y:0},
+        score: 0,
+        moves: 0,
+        active: true
+      }));
+      direction = {x: 1, y: 0};
+      nextDirection = {x: 1, y: 0};
+      score = 0;
+      combo = 1;
+      level = 1;
+      particles = [];
+      paused = false;
+      rivalSlowTicks = 0;
+      effectStatusEl.textContent = "";
+      placeFood();
+      updateStats();
+      updateRivalScores();
+      draw();
+    }
+
+    function placeFood() {
+      const occupied = snake.concat(...rivals.filter(rival => rival.active).map(rival => rival.body));
+      const roll = Math.random();
+      do {
+        food = {
+          x: Math.floor(Math.random() * size),
+          y: Math.floor(Math.random() * size),
+          hue: Math.floor(Math.random() * 4),
+          bonus: roll < .2,
+          power: roll >= .2 && roll < .32
+        };
+      } while (occupied.some(part => part.x === food.x && part.y === food.y));
+    }
+
+    function updateStats() {
+      scoreEl.textContent = score;
+      comboEl.textContent = "x" + combo;
+      level = Math.floor(score / 100) + 1;
+      levelEl.textContent = level;
+      if (score > bestScore) {
+        bestScore = score;
+        localStorage.setItem("popipaBestScore", String(bestScore));
+      }
+      bestScoreEl.textContent = bestScore;
+    }
+
+    function updateRivalScores() {
+      rivalScoresEl.replaceChildren();
+      rivals.forEach(rival => {
+        const scoreTag = document.createElement("span");
+        scoreTag.className = "rival-score";
+        scoreTag.style.borderColor = rival.color;
+        scoreTag.textContent = `${rival.name} ${rival.score}${rival.active ? "" : " · 退场"}`;
+        rivalScoresEl.append(scoreTag);
+      });
+    }
+
+    function playEatSound() {
+      if (!eatSoundEnabled) return;
+      eatSound.pause();
+      eatSound.currentTime = 0;
+      eatSound.play().catch(() => {
+        effectStatusEl.textContent = "狮吼音效播放失败";
+      });
+    }
+
+    function roundedRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, r);
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      for (let row = 0; row < size; row++) {
+        for (let column = 0; column < size; column++) {
+          if ((row + column) % 2 === 0) {
+            ctx.fillStyle = "rgba(255,255,255,.16)";
+            ctx.fillRect(column * cell, row * cell, cell, cell);
+          }
+        }
+      }
+
+      ctx.strokeStyle = "rgba(116,103,170,.10)";
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= size; i++) {
+        ctx.beginPath();
+        ctx.moveTo(i * cell, 0);
+        ctx.lineTo(i * cell, canvas.height);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(0, i * cell);
+        ctx.lineTo(canvas.width, i * cell);
+        ctx.stroke();
+      }
+
+      const frame = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+      frame.addColorStop(0, "rgba(255,112,166,.45)");
+      frame.addColorStop(.5, "rgba(255,255,255,.8)");
+      frame.addColorStop(1, "rgba(103,201,255,.5)");
+      ctx.strokeStyle = frame;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(2, 2, canvas.width - 4, canvas.height - 4);
+
+      const colors = ["#ff70a6", "#67c9ff", "#ffd66b", "#9b86e5"];
+      ctx.save();
+      ctx.translate(food.x * cell + cell / 2, food.y * cell + cell / 2);
+      ctx.shadowColor = food.power ? "#5fcfff" : food.bonus ? "#ffd66b" : colors[food.hue];
+      ctx.shadowBlur = food.bonus || food.power ? 22 : 14;
+      ctx.fillStyle = food.power ? "#5fcfff" : food.bonus ? "#ffd66b" : colors[food.hue];
+      ctx.font = food.bonus || food.power ? "bold 30px Arial" : "bold 24px Arial";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(food.power ? "✦" : food.bonus ? "★" : ["♪", "♫", "♬"][food.hue % 3], 0, 1);
+      ctx.restore();
+
+      snake.forEach((part, index) => {
+        const x = part.x * cell + 2;
+        const y = part.y * cell + 2;
+        const w = cell - 4;
+        ctx.save();
+        ctx.translate(x + w / 2, y + w / 2);
+        const memberImages = [kasumiImage, taeImage, rimiImage, saayaImage, arisaImage];
+        const memberImage = memberImages[index % memberImages.length];
+        if (memberImage.complete && memberImage.naturalWidth > 0) {
+          ctx.beginPath();
+          ctx.arc(0, 0, w * .48, 0, Math.PI * 2);
+          ctx.clip();
+          ctx.drawImage(memberImage, -w / 2, -w / 2, w, w);
+        } else {
+          ctx.fillStyle = "#ef4d52";
+          ctx.beginPath();
+          ctx.arc(0, 0, w * .48, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#fff";
+          ctx.font = `900 ${Math.round(w * .25)}px Microsoft YaHei`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("香", 0, 0);
+        }
+
+        ctx.restore();
+      });
+
+      rivals.forEach(rival => {
+        if (!rival.active) return;
+        rival.body.forEach((part, index) => {
+          const cx = part.x * cell + cell / 2;
+          const cy = part.y * cell + cell / 2;
+          ctx.beginPath();
+          ctx.arc(cx, cy, cell * (index === 0 ? .43 : .34), 0, Math.PI * 2);
+          ctx.fillStyle = rival.color;
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = "#fff";
+          ctx.stroke();
+          if (index === 0) {
+            if (rival.image.complete && rival.image.naturalWidth > 0) {
+              ctx.save();
+              ctx.beginPath();
+              ctx.arc(cx, cy, cell * .39, 0, Math.PI * 2);
+              ctx.clip();
+              ctx.drawImage(rival.image, cx-cell*.39, cy-cell*.39, cell*.78, cell*.78);
+              ctx.restore();
+            } else {
+              ctx.fillStyle = "#fff";
+              ctx.font = `900 ${Math.round(cell * .42)}px "Microsoft YaHei"`;
+              ctx.textAlign = "center";
+              ctx.textBaseline = "middle";
+              ctx.fillText(rival.mark, cx, cy + 1);
+            }
+          }
+        });
+      });
+
+      particles.forEach(p => {
+        ctx.globalAlpha = p.life;
+        ctx.fillStyle = p.color;
+        ctx.font = "bold 20px Arial";
+        ctx.fillText(p.symbol, p.x, p.y);
+        ctx.globalAlpha = 1;
+      });
+    }
+
+    function tick() {
+      if (!running || paused) return;
+      direction = nextDirection;
+      const head = snake[0];
+      const next = {
+        x: (head.x + direction.x + size) % size,
+        y: (head.y + direction.y + size) % size
+      };
+
+      if (snake.some(part => part.x === next.x && part.y === next.y) ||
+          rivals.some(rival => rival.active && rival.body.some(part => part.x === next.x && part.y === next.y))) {
+        endGame(false);
+        return;
+      }
+
+      snake.unshift(next);
+      if (next.x === food.x && next.y === food.y) {
+        const collectedFood = food;
+        score += (collectedFood.bonus ? 50 : 10) * combo;
+        combo = Math.min(combo + 1, 9);
+        playEatSound();
+        if (collectedFood.power) {
+          rivalSlowTicks = Math.ceil(5000 / difficultyModes[currentDifficulty].tickMs);
+        }
+        burst(food.x * cell + cell / 2, food.y * cell + cell / 2);
+        placeFood();
+        updateStats();
+      } else {
+        snake.pop();
+        combo = 1;
+        updateStats();
+      }
+      if (rivalSlowTicks > 0) {
+        rivalSlowTicks -= 1;
+        effectStatusEl.textContent = `✦ 对手停滞 ${Math.ceil(rivalSlowTicks * difficultyModes[currentDifficulty].tickMs / 1000)} 秒`;
+      } else {
+        effectStatusEl.textContent = "";
+        rivals.forEach(rival => {
+          if (!rival.active) return;
+          rival.moves += 1;
+          const pace = Math.max(2, difficultyModes[currentDifficulty].rivalEvery + rival.pace);
+          if (rival.moves % pace === 0) moveRival(rival);
+        });
+      }
+      draw();
+    }
+
+    function moveRival(rival) {
+      const directions = [
+        {x:1,y:0}, {x:-1,y:0}, {x:0,y:1}, {x:0,y:-1}
+      ].filter(dir => dir.x !== -rival.direction.x || dir.y !== -rival.direction.y);
+      const choices = directions.map(dir => {
+        const head = rival.body[0];
+        const next = {x:(head.x+dir.x+size)%size, y:(head.y+dir.y+size)%size};
+        const dx = Math.min(Math.abs(next.x-food.x), size-Math.abs(next.x-food.x));
+        const dy = Math.min(Math.abs(next.y-food.y), size-Math.abs(next.y-food.y));
+        return {dir, next, distance:dx+dy};
+      });
+      if (!choices.length) return;
+      choices.sort((a,b) => a.distance-b.distance);
+      const chosen = Math.random() < rival.precision || choices.length === 1
+        ? choices[0]
+        : choices[Math.floor(Math.random()*choices.length)];
+      rival.direction = chosen.dir;
+      const selfCollision = rival.body.some(part => part.x === chosen.next.x && part.y === chosen.next.y);
+      const playerCollision = snake.some(part => part.x === chosen.next.x && part.y === chosen.next.y);
+      const rivalCollisions = rivals.filter(other => other !== rival && other.active &&
+        other.body.some(part => part.x === chosen.next.x && part.y === chosen.next.y));
+      if (selfCollision || playerCollision || rivalCollisions.length) {
+        rival.active = false;
+        rivalCollisions.forEach(other => { other.active = false; });
+        updateRivalScores();
+        if (!rivals.some(other => other.active)) endGame(true);
+        return;
+      }
+      rival.body.unshift(chosen.next);
+      if (chosen.next.x === food.x && chosen.next.y === food.y) {
+        rival.score += food.bonus ? 30 : food.power ? 20 : 10;
+        placeFood();
+        updateRivalScores();
+      } else {
+        rival.body.pop();
+      }
+    }
+
+    function burst(x, y) {
+      const symbols = ["♪", "♫", "★", "✦"];
+      const colors = ["#ff70a6", "#67c9ff", "#ffd66b", "#9b86e5"];
+      for (let i = 0; i < 8; i++) {
+        particles.push({
+          x, y,
+          vx: (Math.random() - .5) * 6,
+          vy: (Math.random() - .5) * 6,
+          life: 1,
+          symbol: symbols[i % symbols.length],
+          color: colors[i % colors.length]
+        });
+      }
+      animateParticles();
+    }
+
+    function animateParticles() {
+      particles.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= .08;
+      });
+      particles = particles.filter(p => p.life > 0);
+      draw();
+      if (particles.length) requestAnimationFrame(animateParticles);
+    }
+
+    function startGame() {
+      currentDifficulty = difficultySelect.value;
+      canvas.dataset.difficulty = currentDifficulty;
+      reset();
+      running = true;
+      overlay.classList.add("hidden");
+      clearInterval(timer);
+      pauseBtn.textContent = "Ⅱ";
+      timer = setInterval(tick, difficultyModes[currentDifficulty].tickMs);
+    }
+
+    function startOrResume() {
+      if (paused) {
+        paused = false;
+        overlay.classList.add("hidden");
+        startBtn.textContent = "开始演出";
+        pauseBtn.textContent = "Ⅱ";
+        return;
+      }
+      startGame();
+    }
+
+    function endGame(won) {
+      running = false;
+      clearInterval(timer);
+      titleEl.textContent = won ? "胜利！" : "失败！";
+      messageEl.textContent = won
+        ? `对手乐团全部退场！${score} 分 · 第 ${level} 关`
+        : `碰撞退场 · ${score} 分 · 第 ${level} 关`;
+      startBtn.textContent = "再来一场";
+      overlay.classList.remove("hidden");
+    }
+
+    function setDirection(name) {
+      const dirs = {
+        left: {x: -1, y: 0},
+        right: {x: 1, y: 0},
+        up: {x: 0, y: -1},
+        down: {x: 0, y: 1}
+      };
+      const chosen = dirs[name];
+      if (!chosen || (chosen.x === -direction.x && chosen.y === -direction.y)) return;
+      nextDirection = chosen;
+    }
+
+    document.addEventListener("keydown", event => {
+      const map = {ArrowLeft:"left", a:"left", A:"left", ArrowRight:"right", d:"right", D:"right",
+                   ArrowUp:"up", w:"up", W:"up", ArrowDown:"down", s:"down", S:"down"};
+      if (map[event.key]) {
+        event.preventDefault();
+        setDirection(map[event.key]);
+      }
+      if (event.code === "Space") togglePause();
+    });
+
+    document.querySelectorAll("[data-dir]").forEach(button => {
+      button.addEventListener("click", () => setDirection(button.dataset.dir));
+    });
+
+    musicFileInput.addEventListener("change", () => {
+      const file = musicFileInput.files && musicFileInput.files[0];
+      if (!file) return;
+      if (!file.type.startsWith("audio/")) {
+        musicStatus.textContent = "请选择有效的音频文件";
+        musicFileInput.value = "";
+        return;
+      }
+      backgroundMusic.pause();
+      if (musicObjectUrl) URL.revokeObjectURL(musicObjectUrl);
+      musicObjectUrl = URL.createObjectURL(file);
+      backgroundMusic.src = musicObjectUrl;
+      backgroundMusic.load();
+      musicToggle.disabled = false;
+      musicToggle.textContent = "▶ 播放";
+      musicStatus.textContent = `已载入：${file.name}`;
+    });
+
+    musicToggle.addEventListener("click", async () => {
+      if (backgroundMusic.paused) {
+        try {
+          await backgroundMusic.play();
+          musicToggle.textContent = "Ⅱ 暂停";
+          musicStatus.textContent = `正在播放：${musicFileInput.files[0].name}`;
+        } catch (error) {
+          musicStatus.textContent = "播放失败，请换一个音频文件";
+          musicToggle.textContent = "▶ 播放";
+        }
+      } else {
+        backgroundMusic.pause();
+        musicToggle.textContent = "▶ 继续";
+        musicStatus.textContent = `已暂停：${musicFileInput.files[0].name}`;
+      }
+    });
+
+    backgroundMusic.addEventListener("error", () => {
+      musicStatus.textContent = "音频无法读取，请换一个文件";
+      musicToggle.textContent = "▶ 播放";
+    });
+
+    musicVolume.addEventListener("input", () => {
+      backgroundMusic.volume = Number(musicVolume.value);
+    });
+
+    eatSoundToggle.addEventListener("click", () => {
+      eatSoundEnabled = !eatSoundEnabled;
+      eatSoundToggle.textContent = eatSoundEnabled ? "🦁 狮吼开" : "🦁 狮吼关";
+      eatSoundToggle.setAttribute("aria-pressed", String(eatSoundEnabled));
+      eatSoundToggle.title = eatSoundEnabled ? "关闭狮吼音效" : "开启狮吼音效";
+      if (!eatSoundEnabled) {
+        eatSound.pause();
+        eatSound.currentTime = 0;
+      }
+    });
+
+    eatSound.addEventListener("error", () => {
+      effectStatusEl.textContent = "狮吼音效文件无法读取";
+    });
+
+    window.addEventListener("beforeunload", () => {
+      backgroundMusic.pause();
+      if (musicObjectUrl) URL.revokeObjectURL(musicObjectUrl);
+    });
+
+    let touchStart = null;
+    canvas.addEventListener("touchstart", event => {
+      const touch = event.changedTouches[0];
+      touchStart = {x: touch.clientX, y: touch.clientY};
+    }, {passive: true});
+    canvas.addEventListener("touchend", event => {
+      if (!touchStart) return;
+      const touch = event.changedTouches[0];
+      const dx = touch.clientX - touchStart.x;
+      const dy = touch.clientY - touchStart.y;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 20) return;
+      setDirection(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up"));
+      touchStart = null;
+    }, {passive: true});
+
+    function togglePause() {
+      if (!running) return;
+      paused = !paused;
+      pauseBtn.textContent = paused ? "▶" : "Ⅱ";
+      if (paused) {
+        titleEl.textContent = "演出暂停中";
+        messageEl.textContent = "准备好后继续挑战对手乐团！";
+        startBtn.textContent = "继续演出";
+        overlay.classList.remove("hidden");
+      } else {
+        startBtn.textContent = "开始演出";
+        overlay.classList.add("hidden");
+      }
+    }
+
+    startBtn.addEventListener("click", startOrResume);
+    pauseBtn.addEventListener("click", togglePause);
+    reset();
+  </script>
+</body>
+</html>
