@@ -1277,31 +1277,14 @@
         const screenX = width / 2 + Math.tan(item.angle) / Math.tan(fieldOfView / 2) * width / 2;
         const depth = wallDepths[Math.max(0, Math.min(wallDepths.length - 1, Math.floor(screenX / rayWidth)))];
         if (item.distance > depth + .15) return;
-        const spriteHeight = Math.min(290, height * .48 / item.distance);
-        const spriteWidth = spriteHeight * .42;
-        const top = horizon - spriteHeight * .28;
-        const bodyTop = top + spriteHeight * .32;
-        ctx.fillStyle = item.enemy.color;
-        ctx.beginPath();
-        ctx.roundRect(screenX - spriteWidth * .32, bodyTop, spriteWidth * .64, spriteHeight * .62, spriteWidth * .18);
-        ctx.fill();
-        ctx.fillStyle = "#fff2e8";
-        ctx.beginPath();
-        ctx.arc(screenX, top + spriteHeight * .2, spriteWidth * .27, 0, Math.PI * 2);
-        ctx.fill();
-        if (item.enemy.image.complete && item.enemy.image.naturalWidth > 0) {
-          ctx.save();
-          ctx.beginPath();
-          ctx.arc(screenX, top + spriteHeight * .2, spriteWidth * .24, 0, Math.PI * 2);
-          ctx.clip();
-          ctx.drawImage(item.enemy.image, screenX - spriteWidth * .24, top + spriteHeight * .2 - spriteWidth * .24, spriteWidth * .48, spriteWidth * .48);
-          ctx.restore();
-        }
-        const barWidth = spriteWidth * .8;
+        const spriteHeight = Math.min(360, height * .8 / item.distance);
+        drawShooterCharacter(item.enemy, screenX, horizon, spriteHeight);
+        const barWidth = spriteHeight * .42;
+        const top = horizon - spriteHeight * .48;
         ctx.fillStyle = "rgba(30,20,40,.75)";
-        ctx.fillRect(screenX - barWidth / 2, top - 10, barWidth, 5);
+        ctx.fillRect(screenX - barWidth / 2, top - 13, barWidth, 7);
         ctx.fillStyle = "#92e3a8";
-        ctx.fillRect(screenX - barWidth / 2, top - 10, barWidth * Math.max(0, item.enemy.hp) / 100, 5);
+        ctx.fillRect(screenX - barWidth / 2, top - 13, barWidth * Math.max(0, item.enemy.hp) / 100, 7);
       });
 
       drawShooterMarker(shooterState.site, shooterState.site.name, "#ffd66b", wallDepths, fieldOfView, horizon);
@@ -1351,6 +1334,187 @@
         ctx.fillStyle = "#ffd66b";
         ctx.fillRect(width / 2 - 106, height - 48, 212 * Math.min(1, progress), 6);
       }
+    }
+
+    function drawShooterCharacter(enemy, centerX, horizon, height) {
+      const width = height * .64;
+      const groundY = horizon + height * .49;
+      const top = groundY - height;
+      const shoulderY = top + height * .52;
+      const waistY = top + height * .77;
+      const accent = enemy.accent || "#ffd66b";
+      const uniform = ctx.createLinearGradient(centerX - width / 2, 0, centerX + width / 2, 0);
+      uniform.addColorStop(0, "#fff0f8");
+      uniform.addColorStop(.38, enemy.color);
+      uniform.addColorStop(1, "#534363");
+
+      ctx.save();
+      ctx.fillStyle = "rgba(18,15,30,.38)";
+      ctx.beginPath();
+      ctx.ellipse(centerX, groundY + 4, width * .38, height * .045, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#292738";
+      ctx.beginPath();
+      ctx.roundRect(centerX - width * .25, waistY + height * .06, width * .2, height * .14, width * .08);
+      ctx.roundRect(centerX + width * .05, waistY + height * .06, width * .2, height * .14, width * .08);
+      ctx.fill();
+      ctx.fillStyle = "#f3d9d5";
+      ctx.beginPath();
+      ctx.ellipse(centerX - width * .16, groundY - height * .025, width * .17, height * .04, -.08, 0, Math.PI * 2);
+      ctx.ellipse(centerX + width * .16, groundY - height * .025, width * .17, height * .04, .08, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fff7ef";
+      ctx.beginPath();
+      ctx.moveTo(centerX - width * .31, waistY + height * .02);
+      ctx.lineTo(centerX + width * .31, waistY + height * .02);
+      ctx.lineTo(centerX + width * .35, waistY + height * .17);
+      ctx.quadraticCurveTo(centerX, waistY + height * .23, centerX - width * .35, waistY + height * .17);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#e8d4ed";
+      ctx.lineWidth = Math.max(1, height * .01);
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(87,67,103,.6)";
+      ctx.beginPath();
+      ctx.moveTo(centerX - width * .17, waistY + height * .06);
+      ctx.lineTo(centerX - width * .19, waistY + height * .16);
+      ctx.moveTo(centerX, waistY + height * .06);
+      ctx.lineTo(centerX, waistY + height * .18);
+      ctx.moveTo(centerX + width * .17, waistY + height * .06);
+      ctx.lineTo(centerX + width * .19, waistY + height * .16);
+      ctx.stroke();
+      ctx.fillStyle = "#ffdeea";
+      ctx.fillRect(centerX - width * .13, groundY - height * .035, width * .26, height * .025);
+
+      ctx.fillStyle = "#514765";
+      ctx.beginPath();
+      ctx.roundRect(centerX - width * .48, shoulderY, width * .23, height * .23, width * .11);
+      ctx.roundRect(centerX + width * .25, shoulderY, width * .23, height * .23, width * .11);
+      ctx.fill();
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.arc(centerX - width * .37, shoulderY + height * .09, width * .08, 0, Math.PI * 2);
+      ctx.arc(centerX + width * .37, shoulderY + height * .09, width * .08, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#f3d9d5";
+      ctx.beginPath();
+      ctx.arc(centerX - width * .37, shoulderY + height * .25, width * .075, 0, Math.PI * 2);
+      ctx.arc(centerX + width * .37, shoulderY + height * .25, width * .075, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = uniform;
+      ctx.beginPath();
+      ctx.moveTo(centerX - width * .31, shoulderY);
+      ctx.quadraticCurveTo(centerX, shoulderY - height * .08, centerX + width * .31, shoulderY);
+      ctx.lineTo(centerX + width * .28, waistY);
+      ctx.quadraticCurveTo(centerX, waistY + height * .04, centerX - width * .28, waistY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,.55)";
+      ctx.lineWidth = Math.max(1, height * .012);
+      ctx.stroke();
+      ctx.fillStyle = "rgba(255,255,255,.2)";
+      ctx.beginPath();
+      ctx.moveTo(centerX - width * .1, shoulderY + height * .02);
+      ctx.lineTo(centerX, shoulderY + height * .16);
+      ctx.lineTo(centerX + width * .1, shoulderY + height * .02);
+      ctx.lineTo(centerX + width * .07, waistY);
+      ctx.lineTo(centerX - width * .07, waistY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.ellipse(centerX - width * .09, shoulderY + height * .12, width * .075, height * .045, -.25, 0, Math.PI * 2);
+      ctx.ellipse(centerX + width * .09, shoulderY + height * .12, width * .075, height * .045, .25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fff7ef";
+      ctx.beginPath();
+      ctx.arc(centerX, shoulderY + height * .12, height * .025, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#ffe09a";
+      ctx.lineWidth = Math.max(1, height * .018);
+      ctx.beginPath();
+      ctx.moveTo(centerX, shoulderY + height * .15);
+      ctx.lineTo(centerX, waistY - height * .04);
+      ctx.stroke();
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.arc(centerX, shoulderY + height * .19, height * .035, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#352c45";
+      ctx.fillRect(centerX - width * .28, waistY - height * .02, width * .56, height * .055);
+      ctx.fillStyle = accent;
+      ctx.fillRect(centerX - width * .055, waistY, width * .11, height * .045);
+
+      const headY = top + height * .275;
+      const headRadius = width * .4;
+      ctx.fillStyle = "#3b2e49";
+      ctx.beginPath();
+      ctx.ellipse(centerX, headY, headRadius * 1.15, headRadius * 1.2, 0, Math.PI, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fff7ef";
+      ctx.beginPath();
+      ctx.ellipse(centerX, headY + headRadius * .12, headRadius, headRadius * 1.03, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (enemy.image.complete && enemy.image.naturalWidth > 0) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(centerX, headY + headRadius * .08, headRadius * .93, headRadius * .94, 0, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.drawImage(enemy.image, centerX - headRadius, headY - headRadius * .9, headRadius * 2, headRadius * 2);
+        ctx.restore();
+        ctx.fillStyle = "rgba(255,144,177,.26)";
+        ctx.beginPath();
+        ctx.ellipse(centerX - headRadius * .53, headY + headRadius * .32, headRadius * .18, headRadius * .08, -.2, 0, Math.PI * 2);
+        ctx.ellipse(centerX + headRadius * .53, headY + headRadius * .32, headRadius * .18, headRadius * .08, .2, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = "#6b4d79";
+        ctx.beginPath();
+        ctx.ellipse(centerX - headRadius * .32, headY + headRadius * .06, height * .026, height * .035, 0, 0, Math.PI * 2);
+        ctx.ellipse(centerX + headRadius * .32, headY + headRadius * .06, height * .026, height * .035, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "rgba(255,125,162,.55)";
+        ctx.beginPath();
+        ctx.ellipse(centerX - headRadius * .55, headY + headRadius * .28, headRadius * .13, headRadius * .08, -.2, 0, Math.PI * 2);
+        ctx.ellipse(centerX + headRadius * .55, headY + headRadius * .28, headRadius * .13, headRadius * .08, .2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#cf718e";
+        ctx.lineWidth = Math.max(1, height * .012);
+        ctx.beginPath();
+        ctx.arc(centerX, headY + headRadius * .2, headRadius * .25, .2, Math.PI - .2);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = "rgba(255,255,255,.9)";
+      ctx.lineWidth = Math.max(1, height * .018);
+      ctx.beginPath();
+      ctx.ellipse(centerX, headY + headRadius * .08, headRadius, headRadius * .96, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.moveTo(centerX + headRadius * .48, headY - headRadius * .8);
+      ctx.lineTo(centerX + headRadius * 1.18, headY - headRadius * .67);
+      ctx.lineTo(centerX + headRadius * .63, headY - headRadius * .42);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.arc(centerX + headRadius * .55, headY - headRadius * .69, headRadius * .22, 0, Math.PI * 2);
+      ctx.arc(centerX + headRadius * .78, headY - headRadius * .69, headRadius * .22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fff4fb";
+      ctx.beginPath();
+      ctx.arc(centerX + headRadius * .67, headY - headRadius * .68, headRadius * .1, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#f5e7ff";
+      ctx.beginPath();
+      ctx.roundRect(centerX + width * .27, shoulderY + height * .11, width * .17, height * .09, height * .03);
+      ctx.fill();
+      ctx.fillStyle = accent;
+      ctx.fillRect(centerX + width * .3, shoulderY + height * .14, width * .11, height * .025);
+      ctx.restore();
     }
 
     function drawShooterMarker(marker, label, color, wallDepths, fieldOfView, horizon) {
@@ -1409,20 +1573,64 @@
     function drawShooterBlaster() {
       const cx = canvas.width / 2;
       const base = canvas.height;
-      ctx.fillStyle = "#302a44";
+      ctx.save();
+      ctx.fillStyle = "#453a58";
       ctx.beginPath();
-      ctx.moveTo(cx - 78, base);
-      ctx.lineTo(cx - 54, base - 118);
-      ctx.lineTo(cx + 45, base - 118);
-      ctx.lineTo(cx + 76, base);
+      ctx.moveTo(cx + 24, base);
+      ctx.lineTo(cx + 45, base - 58);
+      ctx.lineTo(cx + 128, base - 96);
+      ctx.lineTo(cx + 180, base - 83);
+      ctx.lineTo(cx + 192, base - 55);
+      ctx.lineTo(cx + 112, base - 24);
+      ctx.lineTo(cx + 88, base);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = "#b49ae8";
-      ctx.fillRect(cx - 28, base - 156, 56, 88);
-      ctx.fillStyle = "#ffe09a";
-      ctx.fillRect(cx - 9, base - 174, 18, 30);
-      ctx.fillStyle = "#e7dafa";
-      ctx.fillRect(cx - 7, base - 136, 14, 52);
+      const receiver = ctx.createLinearGradient(cx - 30, base - 170, cx + 110, base - 70);
+      receiver.addColorStop(0, "#eee3ff");
+      receiver.addColorStop(.5, "#a98ed8");
+      receiver.addColorStop(1, "#66567e");
+      ctx.fillStyle = receiver;
+      ctx.beginPath();
+      ctx.roundRect(cx - 30, base - 155, 150, 78, 18);
+      ctx.fill();
+      ctx.strokeStyle = "#fff4d1";
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.fillStyle = "#514467";
+      ctx.beginPath();
+      ctx.roundRect(cx + 100, base - 137, 115, 34, 12);
+      ctx.fill();
+      ctx.fillStyle = "#ffd66b";
+      ctx.beginPath();
+      ctx.roundRect(cx + 204, base - 141, 22, 42, 7);
+      ctx.fill();
+      ctx.fillStyle = "#8ee6e0";
+      ctx.fillRect(cx + 118, base - 129, 76, 8);
+      ctx.fillStyle = "#fff1bd";
+      ctx.beginPath();
+      ctx.roundRect(cx + 18, base - 176, 48, 18, 7);
+      ctx.fill();
+      ctx.fillStyle = "#ff70a6";
+      ctx.beginPath();
+      ctx.arc(cx + 58, base - 116, 15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fff2cf";
+      ctx.beginPath();
+      ctx.moveTo(cx + 28, base - 80);
+      ctx.lineTo(cx + 62, base - 80);
+      ctx.lineTo(cx + 76, base - 22);
+      ctx.lineTo(cx + 57, base - 4);
+      ctx.lineTo(cx + 26, base - 18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#e89fbd";
+      ctx.beginPath();
+      ctx.roundRect(cx + 6, base - 45, 70, 32, 13);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,.85)";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.restore();
     }
 
     function tick() {
@@ -1606,7 +1814,7 @@
       const role = round % 2 === 1 ? "attack" : "defend";
       const site = shooterSites[Math.floor(Math.random() * shooterSites.length)];
       const starts = role === "attack"
-        ? [{x:8.5,y:1.5},{x:8.5,y:9.5},{x:6.5,y:5.5}]
+        ? [{x:5.5,y:1.5},{x:8.5,y:9.5},{x:6.5,y:5.5}]
         : [{x:1.5,y:2.5},{x:1.5,y:5.5},{x:1.5,y:9.5}];
       shooterState = {
         round, wins, role, site,
@@ -1618,9 +1826,10 @@
         },
         enemies:starts.map((position, index) => ({
           ...position,
-          name:`训练 AI ${index + 1}`,
+          name:["Pastel＊Palettes","Roselia","Morfonica"][index],
           image:shooterPortraits[index],
           color:["#e989b4","#6871c8","#65a9c5"][index],
+          accent:["#ffd66b","#ffacd1","#8ee6e0"][index],
           hp:100,
           alive:true,
           carrier:role === "defend" && index === 0,
